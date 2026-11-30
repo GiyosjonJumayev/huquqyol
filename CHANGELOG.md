@@ -1,5 +1,16 @@
 # O‘zgarishlar tarixi
 
+## 4.3.0 — 2026-11-30 · Yurist baholari, kompaniya uchun kontragentlar, tarix va import
+- **Yurist baholari:** fuqaro faqat platformada **bajarilgan** kelishuv uchun bir marta baho qo‘yadi (1–5 yulduz va ixtiyoriy izoh).
+  Yurist bir marta ochiq javob yozadi. Profilda «Mijozlar baholari» (ism qisqartiriladi: «Bekzod T.»), katalog kartasida o‘rtacha baho.
+  Moderator va admin «Baholar» bo‘limida nomaqbul izohni yashiradi (o‘rtachadan ham chiqadi). DEMO profillarda baho bo‘limi yo‘q — soxta sharh hech qachon ko‘rsatilmaydi.
+- **Katalog:** saralash — tavsiya etilgan, baho, tajriba, narx.
+- **Kompaniya:** «Kontragentlar» (shartnoma va xatlardan avtomatik: faol shartnomalar, summa, xatlar, eng yaqin muddat, muddati o‘tganlar);
+  «Tarix» (kim, qachon, qaysi yozuvni qo‘shdi/tahrirladi/bajardi/o‘chirdi, eksport va import — matn va summalarsiz);
+  «Faqat menga biriktirilgan» filtri; **Excel (CSV) dan import** — shartnoma, muddat va ichki hujjatlar (vergul yoki nuqtali vergul, o‘zbekcha sarlavhalar,
+  sana DD.MM.YYYY ham), har bir qator yozuv kabi tekshiriladi, xatoli qatorlar raqami va sababi bilan ko‘rsatiladi.
+- Maxfiylik siyosati: baholar qanday ko‘rinishi qo‘shildi.
+
 ## 4.2.0 — 2026-11-28 · Yangi kirish va ro‘yxat, «Kompaniya» ish joyi
 - **Ro‘yxatdan o‘tish:** rol kartochkalari (Fuqaro · Yurist yoki advokat · Kompaniya), har bir rol uchun o‘z maydonlari
   (kompaniya: nom, STIR, turi, xodimlar soni; advokat: turi, litsenziya, byuro — qoralama profil avtomatik yaratiladi), parolni ko‘rsatish tugmasi,

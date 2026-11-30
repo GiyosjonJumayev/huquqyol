@@ -4,6 +4,7 @@
 //  • Kelishuv (konsultatsiya): fuqaro so‘rov yuboradi → yurist narx taklif qiladi → fuqaro rozi bo‘ladi (kelishuv) →
 //    yurist bajarilganini belgilaydi. Platforma komissiyasi (COMMISSION_PCT, standart 10%) yuristdan undiriladi.
 //  • Katalog: admin tasdiqlagan yuristlar (litsenziya tekshirilgan) namuna profillar bilan birga chiqadi.
+import { submitReview, replyReview, moderateReview } from "./reviews.js";
 import { q, one, tx, dbEnabled } from "./db.js";
 import { clean, ValidationError, vDocument, vForm } from "./validate.js";
 import { stats } from "./stats.js";
@@ -29,7 +30,8 @@ const asCatalog = r => {
     experience: r.experience, langs: r.langs.length ? r.langs : ["uz"], areas: r.areas, formats: r.formats.length ? r.formats : ["online"],
     services, photo: r.photo_at ? `/yuristlar/rasm/${r.id}?v=${new Date(r.photo_at).getTime()}` : null,
     contacts: { phone: r.phone, email: r.email || "", telegram: r.telegram || "", website: r.website || "" },
-    license: { verified: false, number: r.license || "", issuer: r.license_issuer || "" }, userId: r.user_id ? Number(r.user_id) : null, orgId: r.org_id ? Number(r.org_id) : null
+    license: { verified: false, number: r.license || "", issuer: r.license_issuer || "" }, userId: r.user_id ? Number(r.user_id) : null, orgId: r.org_id ? Number(r.org_id) : null,
+    rating: r.rating_n ? { avg: Number(r.rating_avg), n: Number(r.rating_n) } : null
   };
 };
 // Katalogda: admin tasdiqlagan (litsenziya tekshirilgan) VA Yurist Pro / Firma to‘lovi faol (sinov emas) profillar
@@ -39,7 +41,9 @@ export async function approvedLawyers(){
   if (!dbEnabled()) return [];
   try {
     const rows = (await q(`select p.id, p.user_id, (select org_id from users u where u.id = p.user_id) as org_id, p.kind, p.name, p.firm, p.headline, p.about, p.education, p.achievements, p.region, p.district, p.address, p.hours,
-        p.experience, p.langs, p.areas, p.formats, p.services, p.price, p.photo_at, p.phone, p.email, p.telegram, p.website, p.license, p.license_issuer
+        p.experience, p.langs, p.areas, p.formats, p.services, p.price, p.photo_at, p.phone, p.email, p.telegram, p.website, p.license, p.license_issuer,
+        (select round(avg(r.rating)::numeric, 1)::float from reviews r where r.lawyer_id = p.id and not r.hidden) as rating_avg,
+        (select count(*)::int from reviews r where r.lawyer_id = p.id and not r.hidden) as rating_n
         from lawyer_profiles p where ${VISIBLE_SQL} order by p.id`)).rows;
     return rows.map(asCatalog);
   } catch (e){ console.error("[market]", e.message); return []; }
@@ -121,6 +125,8 @@ const FLOW = {
 };
 export async function actConsultation(req, res){
   const act = req.params.act, f = FLOW[act];
+  if (act === "review") return submitReview(req, res);                     // fuqaro: bajarilgan ishga baho
+  if (act === "reply") return replyReview(req, res);                       // yurist: bahoga javob
   // Fuqaro ish paketini istalgan vaqtda qaytarib oladi: ma’lumot bazadan o‘chiriladi, so‘rov o‘zi qoladi
   if (act === "withdraw"){
     const id = int(req.params.id, 1e12);
@@ -160,10 +166,12 @@ export async function actConsultation(req, res){
 }
 export async function consultationsFor(user){
   const lawyer = await one("select id, status from lawyer_profiles where user_id = $1", [user.id]);
-  const asCitizen = (await q(`select c.*, (c.case_data is not null) as has_case, p.name as lawyer_name, p.phone as lawyer_phone, p.email as lawyer_email from consultations c
-    join lawyer_profiles p on p.id = c.lawyer_id where c.citizen_id = $1 order by c.created_at desc limit 100`, [user.id])).rows;
-  const asLawyer = lawyer ? (await q(`select c.*, (c.case_data is not null) as has_case, u.name as citizen_name, u.phone as citizen_phone, u.email as citizen_email from consultations c
-    join users u on u.id = c.citizen_id where c.lawyer_id = $1 order by c.created_at desc limit 200`, [lawyer.id])).rows : [];
+  const asCitizen = (await q(`select c.*, (c.case_data is not null) as has_case, p.name as lawyer_name, p.phone as lawyer_phone, p.email as lawyer_email,
+    rv.rating, rv.text as review_text, rv.reply as review_reply from consultations c
+    join lawyer_profiles p on p.id = c.lawyer_id left join reviews rv on rv.consultation_id = c.id where c.citizen_id = $1 order by c.created_at desc limit 100`, [user.id])).rows;
+  const asLawyer = lawyer ? (await q(`select c.*, (c.case_data is not null) as has_case, u.name as citizen_name, u.phone as citizen_phone, u.email as citizen_email,
+    rv.rating, rv.text as review_text, rv.reply as review_reply, rv.hidden as review_hidden from consultations c
+    join users u on u.id = c.citizen_id left join reviews rv on rv.consultation_id = c.id where c.lawyer_id = $1 order by c.created_at desc limit 200`, [lawyer.id])).rows : [];
   return { lawyer, asCitizen, asLawyer };
 }
 
@@ -178,6 +186,7 @@ export async function adminAct(req, res){
     if (r.rowCount && act === "approve") await q("update users set role = 'lawyer' where id = (select user_id from lawyer_profiles where id = $1) and role = 'citizen'", [id]);
     if (!r.rowCount) throw err("notFound", 404);
   }
+  else if (kind === "review" && ["hide", "show"].includes(act)) await moderateReview(id, act, req);
   else if (kind === "photo" && ["approve", "remove"].includes(act)){
     // Rasm moderatsiyasi: tasdiqlash yoki o‘chirish (yurist keyin yangisini yuklashi mumkin)
     const r = act === "approve"

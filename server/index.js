@@ -19,8 +19,10 @@ import { casePage } from "./casePage.js";
 import { audit } from "./billing.js";
 import { regionOfForm, REGIONS } from "./regions.js";
 import { loginPage, registerPage, linkPage, accountPage, adminPage, applyPage, forbiddenPage } from "./accountPages.js";
+import { counterparties, activity, importRecords } from "./company.js";
 import { companyCtx, dashboard, listRecords, getRecord, createRecord, updateRecord, actRecord, saveRequisites, fillTemplate, letterhead, toCsv, toIcs, allActive, KINDS, todayISO } from "./company.js";
 import { companyPage, sectionOf } from "./companyPages.js";
+import { reviewsOf, recentReviews } from "./reviews.js";
 import { proStatus, myProfile, saveProfile, saveAreas, savePhoto, sendPhoto, getCabinet, putCabinet, lawyerStats } from "./lawyer.js";
 import { getPractice, practiceCounts, customActs } from "./practice.js";
 import { subscribe, mySubscriptions, myPayments, getPayment, paymentStatus, cancelOrder, bankTransfer } from "./billing.js";
@@ -98,6 +100,8 @@ for (const [step, complete] of [["prepare", false], ["complete", true]])
 app.post("/api/lawyer/photo", apiLimit, rateLimit({ max: 20, name:"lphoto" }), sameOrigin, requireJson, express.json({ limit: "800kb", strict: true }), ...langUser, wrapEarly(savePhoto));
 app.post("/api/cabinet", apiLimit, rateLimit({ max: 120, name:"cab" }), sameOrigin, requireJson, express.json({ limit: "1mb", strict: true }), ...langUser, wrapEarly(putCabinet));
 app.post("/api/team/cabinet", apiLimit, rateLimit({ max: 120, name:"tcab" }), sameOrigin, requireJson, express.json({ limit: "1mb", strict: true }), ...langUser, wrapEarly(putTeamCabinet));
+// Kompaniya: Excel (CSV) importi — 1000 qatorgacha (kattaroq tana)
+app.post("/api/company/import", apiLimit, rateLimit({ max: 20, name:"cimport" }), sameOrigin, requireJson, express.json({ limit: "1mb", strict: true }), ...langUser, wrapEarly(importRecords));
 app.use("/api", apiLimit, sameOrigin, requireJson, express.json({ limit: "32kb", strict: true }));
 app.use((req, res, next) => { req.lang = resolveLang(req); next(); });
 app.use(attachUser);
@@ -238,7 +242,7 @@ app.post("/api/company/doc/:fmt", needDb, rateLimit({ max: 30, name:"cdoc" }), w
   if (f.letter && req.body?.logOut === true){
     const out = await tx(async run => { const { insertLetter } = await import("./company.js"); return insertLetter(run, ctx.org.id, req.user.id, { title: f.name, party: f.party || f.name }); });
     number = out.number;
-    await audit(q, { userId: req.user.id, action: "company.create", target: `record:${out.id}`, data: { kind: "letter", tpl: true }, ip: req.ip });
+    await audit(q, { userId: req.user.id, action: "company.create", target: `record:${out.id}`, data: { kind: "letter", tpl: true, org: ctx.org.id }, ip: req.ip });
   }
   const model = customModel({ title: f.title, text: (number ? `№ ${number}\n\n` : "") + f.text, to: f.to, sign: false, letterhead: letterhead(ctx.org), lang: base(dl) });
   const out = dl === "cyr" ? cyrillicModel(model) : model, buf = fmt === "docx" ? await toDocx(out) : await toPdf(out);
@@ -371,7 +375,10 @@ app.get("/hisob/ish/:id/:fmt", (req, res, next) => (async () => {
     "Content-Disposition": `attachment; filename="${safeName(`HuquqYol-ish-${c.id}-${model.scenario}.${fmt}`)}"`, "Cache-Control": "private, no-store"
   }).send(buf);
 })().catch(next));
-app.get("/yuristlar/:id", bizPage(args => { const h = lawyerPage(args); if (h) recordView(args.id, args.query.soha); return h; }));
+app.get("/yuristlar/:id", bizPage(async args => {
+  const reviews = dbEnabled() && /^y\d+$/.test(args.id) ? await reviewsOf(Number(args.id.slice(1))) : [];
+  const h = lawyerPage({ ...args, reviews }); if (h) recordView(args.id, args.query.soha); return h;
+}));
 app.get("/kabinet", bizPage(async a => cabinetPage({ ...a, pro: a.req.pro || await proStatus(a.user.id) })));
 // Mavzu (yorug‘ / qorong‘i): JavaScript’siz ham ishlaydi — cookie qo‘yib, sahifaga qaytaradi (to=toggle — almashtirish)
 app.get("/mavzu", (req, res) => {
@@ -391,9 +398,11 @@ app.get("/kompaniya", (req, res, next) => dbEnabled() ? next() : res.status(503)
     xatlar: { n: dash.by.letter.active, alert: dash.by.letter.overdue + dash.by.letter.soon }, kutubxona: { n: dash.by.doc.active, alert: dash.by.doc.overdue + dash.by.doc.soon } };
   const data = { dash, nav };
   if (K){
-    data.rows = await listRecords(ctx.org.id, K, { holat: a.query.holat, qidir: a.query.q, muddat: a.query.muddat });
+    data.rows = await listRecords(ctx.org.id, K, { holat: a.query.holat, qidir: a.query.q, muddat: a.query.muddat, assignee: a.query.meniki === "1" ? a.user.id : null });
     if (a.query.id){ const r = await getRecord(ctx.org.id, a.query.id); data.record = r?.kind === K ? r : null; }
   }
+  if (b === "kontragentlar") data.parties = await counterparties(ctx.org.id);
+  if (b === "tarix") data.history = await activity(ctx.org.id);
   if (b === "qonunlar") data.libUrls = (await listRecords(ctx.org.id, "doc", { holat: "all" })).map(r => r.url).filter(Boolean);
   return companyPage({ ...a, ctx, b, data });
 }));
@@ -403,7 +412,7 @@ app.get("/kompaniya/eksport/:kind", (req, res, next) => (async () => {
   const ctx = await companyCtx(req.user);
   if (!ctx) return next();
   const rows = await listRecords(ctx.org.id, kind, { holat: "all" });
-  await audit(q, { userId: req.user.id, action: "company.export", target: `org:${ctx.org.id}`, data: { kind }, ip: req.ip });
+  await audit(q, { userId: req.user.id, action: "company.export", target: `org:${ctx.org.id}`, data: { kind, org: ctx.org.id }, ip: req.ip });
   res.set({ "Content-Type": "text/csv; charset=utf-8", "Content-Disposition": `attachment; filename="HuquqYol-${kind}-${todayISO()}.csv"`, "Cache-Control": "private, no-store" })
     .send(toCsv(kind, rows, ctx.members));
 })().catch(next));
@@ -466,7 +475,7 @@ app.get("/hisob/statistika", bizPage(async a => {
   const profile = await myProfile(a.user.id);
   return lawyerStatsPage({ ...a, profile, stats: profile ? await lawyerStats(profile.id) : null });
 }));
-app.get("/admin", bizPage(async a => adminPage({ ...a, a: await adminStats(), s: stats.summary({ scenarioDomain: SCEN_DOMAIN }), photos: await photoQueue(), acts: await customActs() })));
+app.get("/admin", bizPage(async a => adminPage({ ...a, a: await adminStats(), s: stats.summary({ scenarioDomain: SCEN_DOMAIN }), photos: await photoQueue(), acts: await customActs(), reviews: a.query.b === "baho" ? await recentReviews() : [] })));
 
 // JS modullari ichidagi importlar ham versiyalanadi
 const rewriteImports = src => MODULES.reduce((h, f) => h.replaceAll(`"/${f}"`, `"/${f}?v=${VER[f]}"`).replaceAll(`"./${f}"`, `"/${f}?v=${VER[f]}"`), src);

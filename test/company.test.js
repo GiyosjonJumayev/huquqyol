@@ -170,6 +170,67 @@ test("Kunlik eslatma: egasiga (va mas’ulga) — bir kunda bir marta, faqat fao
   delete process.env.PUBLIC_HOST;
 });
 
+test("Kompaniya v2: kontragentlar, tarix, «menga biriktirilgan», Excel (CSV) import", opts, async () => {
+  const c = client();
+  assert.equal((await c.post("/api/auth/login", { email: "aziza@test.uz", password: PW })).status, 200);
+  const kp = await (await c.get("/kompaniya?b=kontragentlar")).text();
+  assert.match(kp, /Tekstil Plyus/); const kpRow = kp.slice(kp.indexOf("Tekstil Plyus"), kp.indexOf("</tr>", kp.indexOf("Tekstil Plyus"))); assert.match(kpRow, /150\s000\s000/, kpRow);
+  const th = await (await c.get("/kompaniya?b=tarix")).text();
+  assert.match(th, /Aziza Karimova<\/b> qo‘shdi/); assert.match(th, /rekvizitlarni yangiladi/);
+  // Boshqa kompaniya tarixi ko‘rinmaydi
+  const o2 = client(); await o2.post("/api/auth/login", { email: "sardor@test.uz", password: PW });
+  assert.doesNotMatch(await (await o2.get("/kompaniya?b=tarix")).text(), /Aziza/);
+  // Mas’ul: o‘zimga biriktirilgan
+  const me = Number((await db.one("select id from users where email = 'aziza@test.uz'")).id);
+  await c.json("/api/company/records", { kind: "deadline", title: "Mening vazifam", due_date: iso(20), assignee_id: String(me) });
+  const mine = await (await c.get("/kompaniya?b=muddatlar&meniki=1")).text();
+  assert.match(mine, /Mening vazifam/); assert.doesNotMatch(mine, /Litsenziyani uzaytirish/);
+  // Import: nuqtali vergul, o‘zbekcha sarlavha, DD.MM.YYYY, xatoli qator o‘tkaziladi
+  const csv = "﻿Nomi;Kontragent;STIR;Summa;Valyuta;Muddat\r\n\"Ijara; ombor\";«Ombor» MChJ;301111111;12 000 000;UZS;31.12.2026\r\nXizmat;«IT Servis» MChJ;123;5000;USD;2026-06-30\r\n=cmd;«Formula» MChJ;;;;\r\n";
+  const r = await c.json("/api/company/import", { kind: "contract", csv });
+  assert.equal(r.status, 201); assert.equal(r.imported, 2); assert.equal(r.skipped, 1);
+  assert.equal(r.bad[0].row, 3); assert.equal(r.bad[0].field, "party_inn"); assert.match(r.bad[0].error, /STIR/);
+  const row = await db.one("select title, to_char(due_date, 'YYYY-MM-DD') as d, amount::text from org_records where party = '«Ombor» MChJ'");
+  assert.deepEqual([row.title, row.d, row.amount], ["Ijara; ombor", "2026-12-31", "12000000.00"]);
+  assert.equal((await c.json("/api/company/import", { kind: "contract", csv: "a,b\r\n1,2" })).field, "csv");
+  assert.equal((await c.json("/api/company/import", { kind: "letter", csv })).status, 400);
+  assert.match(await (await c.get("/kompaniya?b=tarix")).text(), /Excel’dan import qildi/);
+});
+
+test("Yurist bahosi: faqat bajarilgan ishga, bir marta; javob; moderator yashiradi; katalogda o‘rtacha", opts, async () => {
+  const lw = client(); await reg(lw, { name: "Dilnoza Ishonch", email: "dilnoza.b@test.uz", role: "lawyer" });
+  const lid = Number((await db.one("select id from lawyer_profiles where name = 'Dilnoza Ishonch'")).id);
+  await db.q("update lawyer_profiles set status = 'approved', phone = '+998 90 000 00 00', areas = '{mehnat}', formats = '{online}' where id = $1", [lid]);
+  await db.q("update subscriptions set status = 'active', ends_at = now() + interval '30 days' where user_id = (select user_id from lawyer_profiles where id = $1)", [lid]);
+  const cit = client(); await reg(cit, { name: "Bekzod Tursunov", email: "bekzod@test.uz" });
+  const cid = Number((await db.one("select id from users where email = 'bekzod@test.uz'")).id);
+  const con = Number((await db.one("insert into consultations(lawyer_id, citizen_id, message, status) values ($1, $2, 'Ish haqi to‘lanmadi', 'agreed') returning id", [lid, cid])).id);
+  assert.equal((await cit.json(`/api/consultations/${con}/review`, { rating: 5 })).status, 409);              // hali bajarilmagan
+  await db.q("update consultations set status = 'completed' where id = $1", [con]);
+  assert.equal((await cit.json(`/api/consultations/${con}/review`, { rating: 7 })).field, "rating");
+  assert.equal((await client().json(`/api/consultations/${con}/review`, { rating: 5 })).status, 401);
+  const other = client(); await reg(other, { name: "Begona Odam", email: "begona.b@test.uz" });
+  assert.equal((await other.json(`/api/consultations/${con}/review`, { rating: 1 })).status, 403);
+  assert.equal((await cit.json(`/api/consultations/${con}/review`, { rating: 4, text: "Tez va tushunarli <b>javob</b>" })).status, 201);
+  assert.equal((await cit.json(`/api/consultations/${con}/review`, { rating: 1 })).status, 409);              // takror yo‘q
+  // Yurist javobi — bir marta
+  assert.equal((await lw.json(`/api/consultations/${con}/reply`, { reply: "Rahmat!" })).status, 200);
+  assert.equal((await lw.json(`/api/consultations/${con}/reply`, { reply: "Yana" })).status, 404);
+  // Profil va katalog
+  const prof = await (await client().get(`/yuristlar/y${lid}`)).text();                          // mehmon ko‘zi bilan (navbarda ism yo‘q)
+  assert.match(prof, /Bekzod T\./); assert.doesNotMatch(prof, /Tursunov/); assert.match(prof, /&lt;b&gt;javob/); assert.match(prof, /Rahmat!/);
+  assert.match(await (await cit.get("/yuristlar?tartib=baho")).text(), /5 dan 4 · 1 ta baho/);
+  assert.doesNotMatch(await (await cit.get("/yuristlar/namuna-1")).text(), /id="baholar"/);              // DEMO profilda baho bo‘limi yo‘q
+  assert.match(await (await cit.get("/hisob")).text(), /Sizning bahoingiz/);
+  // Moderatsiya: yashirilgan baho profil va o‘rtachadan chiqadi
+  await db.q("update users set role = 'moderator' where email = 'begona.b@test.uz'");
+  const rid = Number((await db.one("select id from reviews where consultation_id = $1", [con])).id);
+  assert.match(await (await other.get("/admin?b=baho")).text(), /Tez va tushunarli/);
+  assert.equal((await other.json(`/api/admin/review/${rid}/hide`)).status, 200);
+  assert.doesNotMatch(await (await cit.get(`/yuristlar/y${lid}`)).text(), /Tez va tushunarli/);
+  assert.doesNotMatch(await (await cit.get("/yuristlar")).text(), /1 ta baho/);
+});
+
 test("Hisob egasi o‘chirilsa — kompaniya yozuvlari va rekvizitlar ham o‘chadi", opts, async () => {
   const c = client();
   assert.equal((await c.post("/api/auth/login", { email: "aziza@test.uz", password: PW })).status, 200);

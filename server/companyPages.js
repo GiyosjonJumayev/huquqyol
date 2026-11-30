@@ -12,7 +12,18 @@ const T = {
   title: ["Kompaniya", "Компания"],
   lead: ["Shartnomalar, muddatlar, xatlar va hujjatlar — bir joyda. Muddat yaqinlashsa, tizim oldindan eslatadi.", "Договоры, сроки, письма и документы — в одном месте. Когда срок близко, система напомнит заранее."],
   s_umumiy: ["Umumiy", "Обзор"], s_shartnomalar: ["Shartnomalar", "Договоры"], s_muddatlar: ["Muddatlar", "Сроки"], s_xatlar: ["Xatlar jurnali", "Журнал писем"],
-  s_kutubxona: ["Ichki hujjatlar", "Внутренние документы"], s_hujjatlar: ["Hujjat tayyorlash", "Подготовить документ"], s_qonunlar: ["Qonunlar", "Законы"], s_rekvizitlar: ["Rekvizitlar", "Реквизиты"],
+  s_kutubxona: ["Ichki hujjatlar", "Внутренние документы"], s_kontragentlar: ["Kontragentlar", "Контрагенты"], s_tarix: ["Tarix", "История"],
+  mine: ["Faqat menga biriktirilgan", "Только мои"],
+  kpLead: ["Shartnoma va xatlardagi tomonlar avtomatik yig‘iladi: kim bilan nechta faol shartnoma, qancha summa, qaysi muddat yaqin.", "Стороны из договоров и писем собираются автоматически: сколько активных договоров, на какую сумму, какой срок ближе."],
+  kpCon: ["Faol shartnomalar", "Активные договоры"], kpLet: ["Xatlar", "Письма"], kpNext: ["Eng yaqin muddat", "Ближайший срок"], kpSum: ["Summa (so‘m)", "Сумма (сум)"], kpOver: ["muddati o‘tgan: {n}", "просрочено: {n}"],
+  thLead: ["Kompaniya jamoasi nima qilgani: kim, qachon, qaysi yozuv. Matn va summalar jurnalga yozilmaydi.", "Что делала команда: кто, когда, какая запись. Тексты и суммы в журнал не пишутся."],
+  thWhen: ["Vaqt", "Время"], thWho: ["Kim", "Кто"], thWhat: ["Amal", "Действие"], thObj: ["Yozuv", "Запись"], gone: ["o‘chirilgan", "удалено"],
+  a_create: ["qo‘shdi", "добавил(а)"], a_update: ["tahrirladi", "изменил(а)"], a_done: ["bajarildi deb belgiladi", "отметил(а) выполненным"], a_reopen: ["qayta ochdi", "открыл(а) снова"],
+  a_delete: ["o‘chirdi", "удалил(а)"], a_requisites: ["rekvizitlarni yangiladi", "обновил(а) реквизиты"], a_export: ["Excel’ga yukladi", "выгрузил(а) в Excel"], a_import: ["Excel’dan import qildi", "импортировал(а) из Excel"],
+  k_contract: ["shartnoma", "договор"], k_deadline: ["muddat", "срок"], k_letter: ["xat", "письмо"], k_doc: ["hujjat", "документ"],
+  imp: ["Excel (CSV) dan import", "Импорт из Excel (CSV)"], impLead: ["Excel’da «CSV UTF-8» qilib saqlang. Ustunlar — eksport faylidagi kabi (title, party, party_inn, number, amount, currency, start_date, due_date, note) yoki o‘zbekcha: Nomi, Kontragent, STIR, Raqami, Summa, Valyuta, Muddat. Sana: 2026-12-31 yoki 31.12.2026. Bir martada 1000 qatorgacha.", "Сохраните в Excel как «CSV UTF-8». Столбцы — как в файле экспорта (title, party, party_inn, number, amount, currency, start_date, due_date, note) или по-узбекски: Nomi, Kontragent, STIR, Raqami, Summa, Valyuta, Muddat. Дата: 2026-12-31 или 31.12.2026. До 1000 строк за раз."],
+  impFile: ["CSV fayl", "Файл CSV"], impBtn: ["Import qilish", "Импортировать"], impDone: ["Import qilindi: {n} ta yozuv.", "Импортировано записей: {n}."], impSkip: ["Xatoli {n} ta qator o‘tkazib yuborildi — ularni tuzatib qayta yuklang.", "Пропущено строк с ошибками: {n} — исправьте и загрузите снова."],
+  impSample: ["Namuna fayl (bo‘sh eksport)", "Образец (пустой экспорт)"], s_hujjatlar: ["Hujjat tayyorlash", "Подготовить документ"], s_qonunlar: ["Qonunlar", "Законы"], s_rekvizitlar: ["Rekvizitlar", "Реквизиты"],
   secNav: ["Kompaniya bo‘limlari", "Разделы компании"],
   plTrial: ["Sinov · {d} gacha", "Пробный · до {d}"], plActive: ["Faol · {d} gacha", "Активна · до {d}"], plNone: ["Obuna yo‘q — faqat ko‘rish", "Нет подписки — только просмотр"],
   roNote: ["Obuna faol emas. Ma’lumotlaringiz saqlangan: ko‘rish va Excel’ga yuklab olish ochiq. Yangi yozuv qo‘shish va hujjat tayyorlash uchun obunani yoqing.", "Подписка не активна. Ваши данные сохранены: просмотр и выгрузка в Excel доступны. Чтобы добавлять записи и готовить документы, включите подписку."],
@@ -76,7 +87,7 @@ const T = {
   privacy: ["Ma’lumotlar faqat kompaniyangiz jamoasiga ko‘rinadi. Har bir o‘zgarish jurnalga yoziladi (matnsiz). Eksport istalgan vaqtda.", "Данные видит только команда вашей компании. Каждое изменение записывается в журнал (без текста). Выгрузка — в любое время."]
 };
 const L = lang => (k, v = {}) => { const s = (T[k] || [k, k])[lang === "ru" ? 1 : 0].replace(/\{(\w+)\}/g, (_, x) => v[x] ?? ""); return lang === "cyr" ? toCyrillic(s) : s; };
-const SECTIONS = ["umumiy", "shartnomalar", "muddatlar", "xatlar", "kutubxona", "hujjatlar", "qonunlar", "rekvizitlar"];
+const SECTIONS = ["umumiy", "shartnomalar", "muddatlar", "xatlar", "kutubxona", "kontragentlar", "hujjatlar", "qonunlar", "rekvizitlar", "tarix"];
 const KIND_OF = { shartnomalar: "contract", muddatlar: "deadline", xatlar: "letter", kutubxona: "doc" };
 export const sectionOf = b => SECTIONS.includes(b) ? b : "umumiy";
 
@@ -108,7 +119,7 @@ export function companyPage({ lang, cssHref, fs, user, accHref, ctx, b, data, qu
   const banner = !ctx.write ? `<p class="note warn" role="note">${esc(t("roNote"))} <a class="btn primary sm" href="/tariflar">${esc(t("toPlans"))}</a></p>`
     : plan?.status === "trial" && sec === "umumiy" ? `<p class="note" role="note">${esc(t("trialNote", { d: ends }))} <a href="/tariflar">${esc(t("toPlans"))}</a></p>` : "";
   const body = { umumiy: () => overview(t, lang, ctx, data, today, query), hujjatlar: () => templatesSec(t, lang, ctx, query), qonunlar: () => lawsSec(t, lang, ctx, data),
-    rekvizitlar: () => requisitesSec(t, lang, ctx, query) }[sec] || (() => registry(t, lang, ctx, KIND_OF[sec], sec, data, today, query));
+    rekvizitlar: () => requisitesSec(t, lang, ctx, query), kontragentlar: () => partiesSec(t, lang, data, today), tarix: () => historySec(t, lang, data) }[sec] || (() => registry(t, lang, ctx, KIND_OF[sec], sec, data, today, query));
   return page({ lang, cssHref, fs, user, accHref, path: `/kompaniya?b=${sec}`, title: `${t("s_" + sec)} — ${ctx.org.name}`, desc: t("lead"), body: `
     <div class="cmphead"><div><p class="eyebrow">${esc(t("title"))}</p><h1>${esc(ctx.org.name)}</h1><p class="cmpmeta">${chip}</p></div>
       <p class="rowbtn"><a class="btn ghost" href="/jamoa">${esc(t("team"))} · ${ctx.members.length}</a><a class="btn ghost" href="/tariflar">${esc(t("toPlans"))}</a></p></div>
@@ -154,6 +165,7 @@ function registry(t, lang, ctx, kind, sec, d, today, query){
       ${field("f_q", t("search"), inp("f_q", "q", query.q, `type="search" maxlength="100" placeholder="${esc(t("searchPh"))}"`))}
       ${field("f_h", t("status"), sel("f_h", "holat", [["active", t("h_active")], ["done", t("h_done")], ["all", t("h_all")]], holat))}
       ${kind !== "doc" ? field("f_m", t("c_due"), sel("f_m", "muddat", [["", t("m_all")], ["soon", t("m_soon")], ["overdue", t("m_overdue")]], muddat)) : ""}
+      ${ctx.members.length > 1 ? `<label class="check"><input type="checkbox" name="meniki" value="1"${query.meniki === "1" ? " checked" : ""}> ${esc(t("mine"))}</label>` : ""}
       <button class="btn ghost" type="submit">${esc(t("filter"))}</button></form>`;
   const exp = `<p class="small rowbtn cexp"><a href="/kompaniya/eksport/${kind}" download>${esc(t("csv"))}</a>${kind === "deadline" || kind === "contract" ? `<a href="/kompaniya/kalendar" download>${esc(t("ics"))}</a>` : ""}</p>`;
   const act = r => !ctx.write ? "" : `<a class="linkbtn" href="/kompaniya?b=${sec}&id=${r.id}#forma">${esc(t("edit"))}</a>
@@ -173,7 +185,13 @@ function registry(t, lang, ctx, kind, sec, d, today, query){
       <tbody>${rows.map(r => `<tr class="${r.status !== "active" ? "closed" : ""}">${COLS.map(c => `<td${c[2] ? ` class="${c[2]}"` : ""}>${c[1](r)}</td>`).join("")}<td>${esc(who.get(r.assignee_id) || "—")}</td>${ctx.write ? `<td class="acts">${act(r)}</td>` : ""}</tr>`).join("")}</tbody></table></div>`
     : `<p class="empty">${esc(t("empty"))}</p>`;
   const form = ctx.write ? recordForm(t, lang, ctx, kind, sec, editing, query) : "";
-  return `<h2 class="sec">${esc(t("s_" + sec))}</h2>${form}${filters}${table}${exp}`;
+  const imp = ctx.write && kind !== "letter" ? `<details class="card addbox impbox"><summary><b>⇪ ${esc(t("imp"))}</b></summary>
+    <form class="kform" data-import="${kind}" novalidate><p class="small muted">${esc(t("impLead"))}</p>
+      <div class="field"><label for="imp_f">${esc(t("impFile"))}</label><input id="imp_f" name="file" type="file" accept=".csv,text/csv" required></div>
+      <p class="rowbtn"><button class="btn primary" type="submit">${esc(t("impBtn"))}</button><a class="small" href="/kompaniya/eksport/${kind}" download>${esc(t("impSample"))}</a></p>
+      <ul class="small err" data-import-bad hidden></ul>${err}</form></details>` : "";
+  const done = /^\d+$/.test(query.import || "") ? `<p class="note ok" role="status">✓ ${esc(t("impDone", { n: query.import }))}${/^\d+$/.test(query.skip || "") ? ` ${esc(t("impSkip", { n: query.skip }))}` : ""}</p>` : "";
+  return `<h2 class="sec">${esc(t("s_" + sec))}</h2>${done}${form}${imp}${filters}${table}${exp}`;
 }
 
 function recordForm(t, lang, ctx, kind, sec, r, query){
@@ -262,4 +280,24 @@ function requisitesSec(t, lang, ctx, query){
       ${f("phone", r.phone, `type="tel" maxlength="40" autocomplete="tel"`)}${f("email", r.email, `type="email" maxlength="254" autocomplete="email"`)}</div>
       ${ro ? "" : `<p><button class="btn primary" type="submit">${esc(t("save"))}</button></p>`}${err}</form>
       <section class="card docprev" aria-labelledby="lhH"><h3 class="sec2" id="lhH">${esc(t("lhPrev"))}</h3><div class="paper" tabindex="0" role="region" aria-labelledby="lhH"><div class="lhead">${lh.map((l, i) => i ? `<p>${esc(l)}</p>` : `<p><b>${esc(l)}</b></p>`).join("")}</div></div></section></div>`;
+}
+
+// ---------- Kontragentlar ----------
+function partiesSec(t, lang, d, today){
+  const rows = d.parties || [];
+  return `<h2 class="sec">${esc(t("s_kontragentlar"))}</h2><p class="lead">${esc(t("kpLead"))}</p>
+    ${rows.length ? `<div class="tscroll" tabindex="0"><table class="ctable"><thead><tr><th scope="col">${esc(t("c_party"))}</th><th scope="col" class="numc">${esc(t("kpCon"))}</th><th scope="col" class="numc">${esc(t("kpSum"))}</th><th scope="col" class="numc">${esc(t("kpLet"))}</th><th scope="col">${esc(t("kpNext"))}</th></tr></thead>
+      <tbody>${rows.map(r => `<tr><td><a href="/kompaniya?b=shartnomalar&holat=all&q=${encodeURIComponent(r.party)}"><b>${esc(r.party)}</b></a>${r.inn ? `<br><span class="small muted">${esc(r.inn)}</span>` : ""}${r.overdue ? `<br><span class="due late">${esc(t("kpOver", { n: r.overdue }))}</span>` : ""}</td>
+        <td class="numc">${r.contracts}</td><td class="numc">${Number(r.uzs) ? esc(fmtSum(Math.round(Number(r.uzs)))) : "—"}</td><td class="numc"><a href="/kompaniya?b=xatlar&holat=all&q=${encodeURIComponent(r.party)}">${r.letters}</a></td>
+        <td>${r.next_due ? esc(date(r.next_due, lang)) : "—"}</td></tr>`).join("")}</tbody></table></div>` : `<p class="empty">${esc(t("empty"))}</p>`}`;
+}
+// ---------- Tarix ----------
+function historySec(t, lang, d){
+  const SEC = { contract: "shartnomalar", deadline: "muddatlar", letter: "xatlar", doc: "kutubxona" };
+  const when = x => (s => lang === "cyr" ? toCyrillic(s) : s)(`${fmtDate(new Date(x), lang === "ru" ? "ru" : "uz")}, ${new Date(x).toTimeString().slice(0, 5)}`);
+  const rows = d.history || [];
+  return `<h2 class="sec">${esc(t("s_tarix"))}</h2><p class="lead">${esc(t("thLead"))}</p>
+    ${rows.length ? `<ul class="histlist">${rows.map(h => { const a = h.action.replace("company.", ""); return `<li><span class="when">${esc(when(h.at))}</span>
+      <span><b>${esc(h.name || "—")}</b> ${esc(t("a_" + a))}${h.kind && a !== "requisites" ? ` · ${esc(t("k_" + h.kind))}` : ""}
+      ${h.rid ? `— <a href="/kompaniya?b=${SEC[h.kind] || "umumiy"}&id=${h.rid}#forma">${esc(h.title)}</a>` : a === "delete" ? `<span class="small muted">(${esc(t("gone"))})</span>` : ""}</span></li>`; }).join("")}</ul>` : `<p class="empty">${esc(t("empty"))}</p>`}`;
 }

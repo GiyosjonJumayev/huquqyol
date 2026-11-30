@@ -191,7 +191,18 @@ const MIGRATIONS = [
      created_at timestamptz not null default now(),
      updated_at timestamptz not null default now(),
      done_at timestamptz);
-   create index org_records_org on org_records(org_id, kind, status, due_date);`
+   create index org_records_org on org_records(org_id, kind, status, due_date);`,
+  // Yurist baholari: faqat bajarilgan kelishuv uchun, bittadan
+  `create table reviews(
+     id bigserial primary key,
+     consultation_id bigint not null unique references consultations(id) on delete cascade,
+     lawyer_id bigint not null references lawyer_profiles(id) on delete cascade,
+     citizen_id bigint references users(id) on delete set null,
+     rating int not null check (rating between 1 and 5),
+     text text, reply text, reply_at timestamptz,
+     hidden boolean not null default false,
+     created_at timestamptz not null default now());
+   create index reviews_lawyer on reviews(lawyer_id, hidden);`
 ];
 
 let pool = null;

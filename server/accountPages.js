@@ -45,6 +45,12 @@ const T = {
   pwChanged: ["Parol almashtirildi.", "Пароль изменён."],
   org: ["Tashkilot", "Организация"],
   contactsOf: ["Aloqa", "Контакты"],
+  rvAsk: ["Ish bajarildi. Yuristni baholang — bu boshqa fuqarolarga tanlashda yordam beradi.", "Дело выполнено. Оцените юриста — это поможет другим гражданам с выбором."],
+  rvStars: ["Baho", "Оценка"], rvText: ["Izoh (ixtiyoriy, ism-sharif va telefon yozmang)", "Комментарий (необязательно, без ФИО и телефонов)"], rvSend: ["Baholash", "Оценить"],
+  rvYours: ["Sizning bahoingiz", "Ваша оценка"], rvGot: ["Mijoz bahosi", "Оценка клиента"], rvHidden: ["moderator yashirgan", "скрыто модератором"],
+  rvReplyL: ["Javob yozish (bir marta, hammaga ko‘rinadi)", "Ответить (один раз, видно всем)"], rvReplyBtn: ["Javobni yuborish", "Отправить ответ"], rvReplyed: ["Sizning javobingiz", "Ваш ответ"],
+  ad_baho: ["Baholar", "Оценки"], rvModLead: ["Fuqarolar bajarilgan ish uchun qo‘ygan baholar. Haqorat, shaxsiy ma’lumot yoki reklama bo‘lsa — yashiring (baho o‘rtachadan ham chiqadi).", "Оценки граждан за выполненные дела. Оскорбления, личные данные или реклама — скройте (оценка уйдёт и из среднего)."],
+  rvHide: ["Yashirish", "Скрыть"], rvShow: ["Qaytarish", "Вернуть"],
   // Admin
   adTitle: ["Admin paneli", "Панель администратора"],
   ad_umumiy: ["Umumiy", "Обзор"], ad_murojaat: ["Murojaatlar", "Обращения"], ad_daromad: ["Daromad", "Доход"], ad_obuna: ["Obunalar", "Подписки"],
@@ -228,6 +234,21 @@ export function linkPage({ lang, cssHref, fs, user, accHref, token, valid }){
     : `<p class="note warn">${esc(t("linkBad"))}</p><p><a class="btn primary" href="/kirish">${esc(t("login"))}</a></p>`}</section></div>` });
 }
 
+// Baho: fuqaro — bajarilgan ishdan keyin bir marta; yurist — ko‘radi va bir marta javob yozadi
+const STARS = n => `${"★".repeat(n)}${"☆".repeat(5 - n)}`;
+function reviewBlock(c, lang, side){
+  const t = L(lang);
+  if (c.status !== "completed") return "";
+  if (c.rating == null) return side === "citizen" ? `<form class="kform rvform" data-api="/api/consultations/${c.id}/review" novalidate>
+      <p class="small"><b>${esc(t("rvAsk"))}</b></p>
+      <fieldset class="starpick"><legend>${esc(t("rvStars"))}</legend>${[5, 4, 3, 2, 1].map(n => `<input type="radio" id="rv${c.id}_${n}" name="rating" value="${n}"${n === 5 ? " required" : ""}><label for="rv${c.id}_${n}" title="${n}"><span aria-hidden="true">★</span><span class="sr">${n}</span></label>`).join("")}</fieldset>
+      <div class="field"><label for="rvt${c.id}">${esc(t("rvText"))}</label><textarea id="rvt${c.id}" name="text" maxlength="1000" rows="3"></textarea></div>
+      <p><button class="btn primary sm" type="submit">${esc(t("rvSend"))}</button></p>${err}</form>` : "";
+  const head = `<p class="small"><b>${esc(t(side === "citizen" ? "rvYours" : "rvGot"))}:</b> <span class="stars" role="img" aria-label="${c.rating}/5"><span aria-hidden="true">${STARS(c.rating)}</span></span>${c.review_hidden ? ` <span class="tag">${esc(t("rvHidden"))}</span>` : ""}</p>${c.review_text ? `<p class="pre small">${esc(c.review_text)}</p>` : ""}`;
+  if (c.review_reply) return head + `<p class="small"><b>${esc(t("rvReplyed"))}:</b></p><p class="pre small">${esc(c.review_reply)}</p>`;
+  return head + (side === "lawyer" ? `<form class="kform rvform" data-api="/api/consultations/${c.id}/reply" novalidate><div class="field"><label for="rr${c.id}">${esc(t("rvReplyL"))}</label><textarea id="rr${c.id}" name="reply" maxlength="1000" rows="2" required></textarea></div>
+      <p><button class="btn ghost sm" type="submit">${esc(t("rvReplyBtn"))}</button></p>${err}</form>` : "");
+}
 const consRow = (c, lang, side) => {
   const t = L(lang), sc = c.scenario && kbFor(lang === "ru" ? "ru" : "uz").SCENARIO_BY_ID[c.scenario];
   const who = side === "citizen" ? c.lawyer_name : c.citizen_name;
@@ -247,6 +268,7 @@ const consRow = (c, lang, side) => {
       ${c.message && c.message !== "—" ? `<p class="pre">${esc(c.message)}</p>` : ""}
       ${c.has_case ? `<p><a class="btn ghost sm" href="/hisob/ish/${c.id}">📎 ${esc(t("caseOpen"))}</a></p>` : c.case_withdrawn_at ? `<p class="small muted">${esc(t("caseGone"))}</p>` : ""}
       ${c.offer_price != null ? `<p><b>${esc(t("price"))}: ${esc(money(c.offer_price, lang))}</b>${c.offer_note ? ` — ${esc(c.offer_note)}` : ""}${side === "lawyer" ? ` <span class="small muted">(${esc(t("commission", { p: Number(c.commission_pct) }))})</span>` : ""}</p>` : ""}
+      ${reviewBlock(c, lang, side)}
       ${showContacts ? `<p class="small">${esc(t("contactsOf"))}: ${contacts.filter(Boolean).map(esc).join(" · ") || "—"}</p>` : ""}</div>
     <div class="rowbtn">${actions}</div>${err}</li>`;
 };
@@ -320,7 +342,7 @@ const bar = (n, max) => `<svg class="hbar" width="100%" height="12" aria-hidden=
 const table = (head, rows, cls = "") => rows.length ? `<div class="tscroll" tabindex="0"><table class="${cls}"><thead><tr>${head.map(h => /^@/.test(h) ? `<th scope="col"><span class="sr">${esc(h.slice(1))}</span></th>` : `<th scope="col"${/^#/.test(h) ? ` class="numc"` : ""}>${esc(h.replace(/^#/, ""))}</th>`).join("")}</tr></thead><tbody>${rows.join("")}</tbody></table></div>` : "";
 const tile = (v, label) => `<div class="stattile"><div class="stv">${v}</div><div class="stl">${esc(label)}</div></div>`;
 
-export function adminPage({ lang, cssHref, fs, user, accHref, query, a, s, photos = [], acts = [] }){
+export function adminPage({ lang, cssHref, fs, user, accHref, query, a, s, photos = [], acts = [], reviews = [] }){
   const allowed = ADMIN_SECTIONS[user.role] || [];                 // moderator: faqat yurist arizalari va rasmlar (server/access.js)
   const t = L(lang), b = allowed.includes(query.b) ? query.b : allowed[0];
   const kb = kbFor(lang === "ru" ? "ru" : "uz"), cy = x => lang === "cyr" ? toCyrillic(x) : x;
@@ -387,6 +409,9 @@ export function adminPage({ lang, cssHref, fs, user, accHref, query, a, s, photo
         <div><b>${esc(p.name)}</b> · ${esc(p.kind)} · ${esc(t("prof_" + p.status))}<br><span class="small muted">${esc(t("uploaded"))}: ${esc(date(p.photo_at, lang))}</span></div>
         <div class="rowbtn"><button class="btn primary" type="button" data-post="/api/admin/photo/${p.id}/approve">${esc(t("photoOk"))}</button><button class="btn ghost" type="button" data-post="/api/admin/photo/${p.id}/remove">${esc(t("photoDel"))}</button></div>${err}</li>`).join("")}</ul>`
       : `<p class="empty">${esc(t("none"))}</p>`}`;
+  else if (b === "baho") body = `<h2 class="sec">${esc(t("ad_baho"))}</h2><p class="muted">${esc(t("rvModLead"))}</p>
+    ${reviews.length ? `<ul class="klist">${reviews.map(r => `<li class="${r.hidden ? "muted" : ""}"><div><b>${"★".repeat(r.rating)}${"☆".repeat(5 - r.rating)}</b> · ${esc(r.lawyer_name)} ← ${esc(r.citizen_name || "—")} · ${esc(date(r.created_at, lang))}${r.hidden ? ` <span class="tag">${esc(t("rvHidden"))}</span>` : ""}
+      ${r.text ? `<p class="pre">${esc(r.text)}</p>` : ""}</div><div class="rowbtn"><button class="btn ghost" type="button" data-post="/api/admin/review/${r.id}/${r.hidden ? "show" : "hide"}">${esc(t(r.hidden ? "rvShow" : "rvHide"))}</button></div>${err}</li>`).join("")}</ul>` : `<p class="empty">${esc(t("none"))}</p>`}`;
   else if (b === "baza"){
     const areas = areaList(lang), title = id => areas.find(x => x.id === id)?.title || id, types = actTypes(lang);
     body = `<form class="card kform" data-api="/api/admin/practice/0/add" data-next="/admin?b=baza"><h2>${esc(t("bzTitle"))}</h2><p class="muted">${esc(t("bzLead"))}</p>
