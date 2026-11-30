@@ -4,7 +4,7 @@
 import { readFileSync, appendFileSync, mkdirSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { dirname, join } from "node:path";
-import { HTML_LANG, fmtSum, makeT } from "../public/i18n.js";
+import { HTML_LANG, fmtSum, fmtDate, makeT } from "../public/i18n.js";
 import { siteNav, siteFooter, a11yDialogHTML, botUrlOf, TELEGRAM_BOT_URL } from "../public/shared.js";
 import { navFor, roleOf } from "./access.js";
 import { toCyrillic } from "../public/translit.js";
@@ -82,6 +82,9 @@ const T = {
   pFree: ["Fuqaro", "Гражданин"], pFreeFor: ["Huquqi buzilgan har bir fuqaro uchun", "Для каждого гражданина"],
   pPro: ["Yurist Pro", "Юрист Pro"], pProFor: ["Yakka yurist va advokatlar uchun", "Для частных юристов и адвокатов"],
   pFirm: ["Firma", "Фирма"], pFirmFor: ["Advokatlik byurosi va yuridik firmalar uchun", "Для адвокатских бюро и юридических фирм"],
+  rvTitle: ["Mijozlar baholari", "Оценки клиентов"], rvNone: ["Hali baho yo‘q. Baho faqat platforma orqali bajarilgan ishdan keyin qo‘yiladi.", "Оценок пока нет. Оценку ставят только после дела, выполненного через платформу."],
+  rvOf: ["5 dan {a} · {n} ta baho", "{a} из 5 · оценок: {n}"], rvReply: ["Yurist javobi", "Ответ юриста"], rvHow: ["Baholarni faqat shu yurist bilan kelishuv tuzib, ishi bajarilgan fuqarolar qo‘yadi.", "Оценки ставят только граждане, чьё дело этот юрист выполнил по договорённости на платформе."],
+  sortBy: ["Saralash", "Сортировка"], sortDef: ["Tavsiya etilgan", "Рекомендуемые"], sortRate: ["Baho bo‘yicha", "По оценке"], sortExp: ["Tajriba bo‘yicha", "По опыту"], sortPrice: ["Arzonroq", "Дешевле"],
   pBiz: ["Kompaniya", "Компания"], pBizFor: ["Yuristi yo‘q korxona va tadbirkorlar uchun: shartnomalar, muddatlar, xatlar va hujjatlar bir joyda", "Для предприятий и предпринимателей без юриста: договоры, сроки, письма и документы в одном месте"],
   plBizWhy: ["Bitta o‘tkazib yuborilgan shartnoma muddati, javobsiz qolgan xat yoki eskirgan ishonchnoma oylik to‘lovdan qimmatga tushadi. Kompaniya bo‘limi ularni oldindan eslatadi.", "Один пропущенный срок договора, письмо без ответа или просроченная доверенность обходятся дороже месячной оплаты. Раздел «Компания» напоминает о них заранее."],
   plBizTry: ["14 kun bepul — kartasiz", "14 дней бесплатно — без карты"],
@@ -199,6 +202,8 @@ const initials = n => n.replace(/[«»"()]/g, "").split(/\s+/).filter(w => /^\p{
 const avatar = (l, big = false) => l.photo
   ? `<img class="ava${big ? " big" : ""} photo" src="${esc(l.photo)}" alt="" width="${big ? 120 : 64}" height="${big ? 120 : 64}" loading="lazy" decoding="async">`
   : `<div class="ava${big ? " big" : ""}" aria-hidden="true">${esc(initials(nm(l.name, "uz")))}</div>`;
+// Yulduzlar: ekran o‘quvchiga — matn («5 dan 4,8»), ko‘zga — belgilar
+export const stars = (r, t) => r ? `<span class="stars" role="img" aria-label="${esc(t("rvOf", { a: String(r.avg).replace(".", ","), n: r.n }))}"><span aria-hidden="true">${"★".repeat(Math.round(r.avg))}${"☆".repeat(5 - Math.round(r.avg))}</span> <b aria-hidden="true">${String(r.avg).replace(".", ",")}</b> <span class="small muted" aria-hidden="true">(${r.n})</span></span>` : "";
 function lawyerCard(l, lang, qs){
   const t = tr(lang), areas = areaList(lang);
   const mp = minPrice(l);
@@ -207,6 +212,7 @@ function lawyerCard(l, lang, qs){
     <div class="lwbody">
       <h2 id="lw_${l.id}"><a href="/yuristlar/${l.id}${qs}">${esc(nm(l.name, lang))}</a>${demoBadge(l, lang)}${l.plan !== "free" ? ` <span class="tag pro">${esc(t("pro"))}</span>` : ""}</h2>
       <p class="meta">${esc(t(l.kind))} · ${esc(t("years", { n: l.experience }))} · ${esc(regionName(l.region, lang))}, ${esc(districtName(l.district, l.region, lang))}</p>
+      ${l.rating ? `<p class="meta">${stars(l.rating, t)}</p>` : ""}
       <p class="head">${esc(pick(l.headline, lang))}</p>
       <ul class="chips">${l.areas.map(a => `<li>${esc(areas.find(x => x.id === a)?.title || a)}</li>`).join("")}</ul>
       <p class="meta">${l.formats.map(f => esc(t(f))).join(" · ")} · ${esc(l.langs.map(x => x.toUpperCase()).join(" / "))}</p>
@@ -220,7 +226,11 @@ export function lawyersPage({ lang, cssHref, fs, query = {}, user, accHref, extr
     shakl: ["online", "office"].includes(query.shakl) ? query.shakl : "", kim: ["advokat", "yurist", "firma"].includes(query.kim) ? query.kim : "" };
   const sc = query.holat && kbFor(lang === "ru" ? "ru" : "uz").SCENARIO_BY_ID[query.holat];
   if (sc && !query.soha) q.soha = sc.domain;
+  const tartib = ["baho", "tajriba", "narx"].includes(query.tartib) ? query.tartib : "";
   const list = filterLawyers(q, [...extra, ...LAWYERS]);
+  if (tartib === "baho") list.sort((a, b) => (b.rating?.avg || 0) - (a.rating?.avg || 0) || (b.rating?.n || 0) - (a.rating?.n || 0));
+  if (tartib === "tajriba") list.sort((a, b) => b.experience - a.experience);
+  if (tartib === "narx") list.sort((a, b) => minPrice(a) - minPrice(b));
   const sel = (name, label, opts) => `<label class="ff"><span>${esc(label)}</span><select name="${name}"><option value="">${esc(t("fAny"))}</option>${opts.map(([v, n]) => `<option value="${esc(v)}"${q[name] === v ? " selected" : ""}>${esc(n)}</option>`).join("")}</select></label>`;
   const qs = Object.entries(q).filter(([, v]) => v).map(([k, v]) => `${k}=${encodeURIComponent(v)}`).join("&");
   const path = "/yuristlar" + (qs ? `?${qs}` : "");
@@ -237,6 +247,7 @@ export function lawyersPage({ lang, cssHref, fs, query = {}, user, accHref, extr
       ${sel("hudud", t("fRegion"), COURTS.regions.map(r => [r.name, regionName(r.name, lang)]))}
       ${sel("shakl", t("fFormat"), [["online", t("online")], ["office", t("office")]])}
       ${sel("kim", t("fKind"), [["advokat", t("advokat")], ["yurist", t("yurist")], ["firma", t("firma")]])}
+      <label class="ff"><span>${esc(t("sortBy"))}</span><select name="tartib">${[["", t("sortDef")], ["baho", t("sortRate")], ["tajriba", t("sortExp")], ["narx", t("sortPrice")]].map(([v, n]) => `<option value="${v}"${tartib === v ? " selected" : ""}>${esc(n)}</option>`).join("")}</select></label>
       <div class="fact"><button class="btn primary" type="submit">${esc(t("fFind"))}</button>${qs ? `<a class="btn ghost" href="/yuristlar">${esc(t("fReset"))}</a>` : ""}</div>
     </form>
     <p class="count" aria-live="polite">${esc(t("found", { n: list.length }))}</p>
@@ -252,7 +263,7 @@ const joinLink = (user, t) => {
   if (role === "guest") return `<a class="btn ghost" href="/royxat?rol=lawyer">${esc(t("joinReg"))}</a>`;
   return "";
 };
-export function lawyerPage({ lang, cssHref, fs, id, query = {}, user, accHref, extra = [] }){
+export function lawyerPage({ lang, cssHref, fs, id, query = {}, user, accHref, extra = [], reviews = [] }){
   const l = [...extra, ...LAWYERS].find(x => x.id === id);
   if (!l) return null;
   const t = tr(lang), areas = areaList(lang);
@@ -274,6 +285,7 @@ export function lawyerPage({ lang, cssHref, fs, id, query = {}, user, accHref, e
       <div><h1>${esc(nm(l.name, lang))}${demoBadge(l, lang)}${l.plan !== "free" ? ` <span class="tag pro">${esc(t("pro"))}</span>` : ""}</h1>
         ${l.firm ? `<p class="meta">${esc(nm(l.firm, lang))}</p>` : ""}
         <p class="meta">${esc(t(l.kind))} · ${esc(t("years", { n: l.experience }))} · ${esc(l.langs.map(x => x.toUpperCase()).join(" / "))} · ${esc(l.license.verified ? t("verified") : t("notVerified"))}</p>
+        ${l.rating ? `<p class="meta"><a href="#baholar">${stars(l.rating, t)}</a></p>` : ""}
         <p class="head">${esc(pick(l.headline, lang))}</p></div>
     </section>
     <div class="profgrid">
@@ -285,6 +297,9 @@ export function lawyerPage({ lang, cssHref, fs, id, query = {}, user, accHref, e
         <h2 class="sec">${esc(t("areas"))}</h2><ul class="chips">${l.areas.map(a => `<li><a href="/yuristlar?soha=${a}">${esc(areas.find(x => x.id === a)?.title || a)}</a></li>`).join("")}</ul>
         <h2 class="sec">${esc(t("services"))}</h2>
         <div class="tscroll" tabindex="0"><table class="svc"><thead><tr><th scope="col">${esc(t("svc"))}</th><th scope="col">${esc(t("dur"))}</th><th scope="col">${esc(t("fmt"))}</th><th scope="col" class="numc">${esc(t("price"))}</th></tr></thead><tbody>${svc}</tbody></table></div>
+        ${l.demo ? "" : `<h2 class="sec" id="baholar">${esc(t("rvTitle"))}</h2>${reviews.length ? `<ul class="rvlist">${reviews.map(r => `<li class="card">
+          <p><span class="stars" role="img" aria-label="${r.rating}/5"><span aria-hidden="true">${"★".repeat(r.rating)}${"☆".repeat(5 - r.rating)}</span></span> <b>${esc(r.name)}</b> <span class="small muted">· ${esc(cy(fmtDate(new Date(r.created_at), lang === "ru" ? "ru" : "uz"), lang))}</span></p>
+          ${r.text ? `<p class="pre">${esc(r.text)}</p>` : ""}${r.reply ? `<div class="rvreply"><p class="small"><b>${esc(t("rvReply"))}</b></p><p class="pre">${esc(r.reply)}</p></div>` : ""}</li>`).join("")}</ul>` : `<p class="empty">${esc(t("rvNone"))}</p>`}<p class="small muted">${esc(t("rvHow"))}</p>`}
         <h2 class="sec">${esc(t("howTitle"))}</h2><ol class="lwhow"><li>${esc(t("how1"))}</li><li>${esc(t("how2"))}</li><li>${esc(t("how3"))}</li></ol>
         <p class="small muted">${esc(t("privacy"))}</p>
       </div>
@@ -388,7 +403,7 @@ const PV = {
   h5: ["Cookie", "Cookie"],
   p5: ["hy_lang — til, hy_fs — shrift o‘lchami, hy_theme — mavzu, hy_photo — rasm paneli yopilgani. Hisobga kirsangiz — kirish uchun sessiya cookie (HttpOnly).", "hy_lang — язык, hy_fs — размер шрифта, hy_theme — тема, hy_photo — закрыта ли панель фото. Если вы вошли в аккаунт — cookie сессии (HttpOnly, только для входа)."],
   h6: ["Hisob", "Аккаунт"],
-  p6: ["Ro‘yxatdan o‘tsangiz, e-pochta, ism, telefon (ixtiyoriy) va rol bazada saqlanadi; parol faqat xesh ko‘rinishida. Yuristga so‘rov yuborsangiz, xabaringizni o‘sha yurist ko‘radi. «Reja va arizamni yuborish»ni belgilasangiz, ariza maydonlari, sana va dalillar ro‘yxati bazada saqlanadi va faqat siz hamda o‘sha yurist ko‘radi; siz ularni istalgan vaqtda qaytarib olasiz, so‘rov rad etilsa yoki bekor qilinsa darhol, yopilgan ishlarda 90 kundan keyin o‘chiriladi. Kompaniya hisobida shartnomalar, muddatlar, xatlar va rekvizitlar bazada saqlanadi va faqat shu kompaniya jamoasiga ko‘rinadi; ularni istalgan vaqtda Excel’ga yuklab olish yoki o‘chirish mumkin, hisob o‘chirilsa — kompaniya yozuvlari ham o‘chadi.", "При регистрации в базе хранятся эл. почта, имя, телефон (необязательно) и роль; пароль — только в виде хеша. Если вы отправите запрос юристу, ваше сообщение увидит этот юрист. Если отметить «отправить план и заявление», поля заявления, дата и список доказательств хранятся в базе и видны только вам и этому юристу; их можно отозвать в любой момент, при отклонении или отмене запроса они удаляются сразу, по закрытым делам — через 90 дней. В аккаунте компании договоры, сроки, письма и реквизиты хранятся в базе и видны только команде этой компании; их можно в любой момент выгрузить в Excel или удалить, при удалении аккаунта записи компании тоже удаляются."],
+  p6: ["Ro‘yxatdan o‘tsangiz, e-pochta, ism, telefon (ixtiyoriy) va rol bazada saqlanadi; parol faqat xesh ko‘rinishida. Yuristga so‘rov yuborsangiz, xabaringizni o‘sha yurist ko‘radi. «Reja va arizamni yuborish»ni belgilasangiz, ariza maydonlari, sana va dalillar ro‘yxati bazada saqlanadi va faqat siz hamda o‘sha yurist ko‘radi; siz ularni istalgan vaqtda qaytarib olasiz, so‘rov rad etilsa yoki bekor qilinsa darhol, yopilgan ishlarda 90 kundan keyin o‘chiriladi. Kompaniya hisobida shartnomalar, muddatlar, xatlar va rekvizitlar bazada saqlanadi va faqat shu kompaniya jamoasiga ko‘rinadi; ularni istalgan vaqtda Excel’ga yuklab olish yoki o‘chirish mumkin, hisob o‘chirilsa — kompaniya yozuvlari ham o‘chadi. Bajarilgan ish uchun yuristga baho qo‘ysangiz, baho, izoh va qisqartirilgan ismingiz (masalan, «Aziza K.») yurist profilida hammaga ko‘rinadi; izohga telefon va manzil yozmang.", "При регистрации в базе хранятся эл. почта, имя, телефон (необязательно) и роль; пароль — только в виде хеша. Если вы отправите запрос юристу, ваше сообщение увидит этот юрист. Если отметить «отправить план и заявление», поля заявления, дата и список доказательств хранятся в базе и видны только вам и этому юристу; их можно отозвать в любой момент, при отклонении или отмене запроса они удаляются сразу, по закрытым делам — через 90 дней. В аккаунте компании договоры, сроки, письма и реквизиты хранятся в базе и видны только команде этой компании; их можно в любой момент выгрузить в Excel или удалить, при удалении аккаунта записи компании тоже удаляются. Если вы оцените юриста за выполненное дело, оценка, комментарий и сокращённое имя (например, «Азиза К.») будут видны всем в профиле юриста; не пишите в комментарии телефон и адрес."],
   h8: ["To‘lov", "Оплата"],
   p8: ["To‘lov Payme yoki Click sahifasida amalga oshiriladi; karta ma’lumotlari bizga kelmaydi. Biz buyurtma raqami, summa, sana va holatni saqlaymiz; hisob o‘chirilsa, bu yozuvlar shaxssiz qoladi. Yurist va jamoa kabinetidagi ma’lumotlar bazada saqlanadi va faqat egasi (jamoada — a’zolar) ko‘radi. Xavfsizlik uchun kirishlar (IP, brauzer) va muhim amallar jurnali yuritiladi.", "Оплата проходит на странице Payme или Click; данные карты к нам не попадают. Мы храним номер заказа, сумму, дату и статус; при удалении аккаунта записи обезличиваются. Данные кабинета юриста и команды хранятся в базе и видны только владельцу (в команде — участникам). Для безопасности ведётся журнал входов (IP, браузер) и важных действий."],
   h7: ["Telegram bot", "Telegram-бот"],

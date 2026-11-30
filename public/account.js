@@ -307,3 +307,22 @@ document.addEventListener("submit", async e => {
   } catch (x){ showErr(f, x.message); }
   finally { btns.forEach(b => { b.disabled = false; }); }
 });
+
+// ---------- Kompaniya: Excel (CSV) dan import — fayl brauzerda o‘qiladi, matni serverga (1 MB gacha) ----------
+const IMP_BAD = { uz:"{r}-qator: {e}", cyr:"{r}-қатор: {e}", ru:"Строка {r}: {e}" };
+document.addEventListener("submit", async e => {
+  const f = e.target.closest("form[data-import]"); if (!f) return;
+  e.preventDefault();
+  const file = f.elements.file.files?.[0], badEl = f.querySelector("[data-import-bad]");
+  showErr(f, ""); clearMarks(f); badEl.hidden = true; badEl.replaceChildren();
+  if (!file){ markField(f, "file", ERR[lang] || ERR.uz); return; }
+  const btn = f.querySelector('[type="submit"]'); btn.disabled = true;
+  try {
+    const d = await send("/api/company/import", { kind: f.dataset.import, csv: await file.text() });
+    go(d.next);
+  } catch (x){
+    showErr(f, x.message);
+    const bad = x.data?.bad || [];
+    if (bad.length){ badEl.append(...bad.map(b => Object.assign(document.createElement("li"), { textContent: (IMP_BAD[lang] || IMP_BAD.uz).replace("{r}", b.row).replace("{e}", b.error) }))); badEl.hidden = false; }
+  } finally { btn.disabled = false; }
+});

@@ -6,6 +6,7 @@
 import { q, one, tx } from "./db.js";
 import { clean, ValidationError } from "./validate.js";
 import { audit } from "./billing.js";
+import { msg } from "./i18n.js";
 import { teamPlan } from "./team.js";
 import { PRACTICE } from "./kb.js";
 import { toISO, addMonths, parseISO } from "./dates.js";
@@ -113,8 +114,9 @@ export async function companyCtx(user){
 const needOrg = req => { if (!req.user.org_id) throw err("needTeam", 402); return req.user.org_id; };
 
 /** Reestr ro‘yxati: tur, holat (active|done|all), qidiruv, muddat (soon|overdue). */
-export async function listRecords(orgId, kind, { holat = "active", qidir = "", muddat = "", today = todayISO() } = {}){
+export async function listRecords(orgId, kind, { holat = "active", qidir = "", muddat = "", today = todayISO(), assignee = null } = {}){
   const p = [orgId, kind], w = ["org_id = $1", "kind = $2"];
+  if (assignee){ p.push(assignee); w.push(`assignee_id = $${p.length}`); }
   if (holat === "active" || holat === "done") { p.push(holat); w.push(`status = $${p.length}`); }
   else w.push("status <> 'cancelled'");
   const s = clean(qidir, 100);
@@ -173,7 +175,7 @@ export async function createRecord(req, res){
   const out = await tx(async run => {
     if ((await run("select count(*)::int as n from org_records where org_id = $1", [orgId])).rows[0].n >= 20000) throw err("tooMany", 409);
     const x = await insertRecord(run, orgId, req.user.id, r);
-    await audit(run, { userId: req.user.id, action: "company.create", target: `record:${x.id}`, data: { kind: r.kind }, ip: req.ip });
+    await audit(run, { userId: req.user.id, action: "company.create", target: `record:${x.id}`, data: { kind: r.kind, org: orgId }, ip: req.ip });
     return x;
   });
   res.status(201).json({ ok: true, id: out.id, number: out.number, next: `/kompaniya?b=${SECTION[r.kind]}` });
@@ -186,7 +188,7 @@ export async function updateRecord(req, res){
   if (r.kind === "letter" && !r.number) r.number = cur.number;
   await tx(async run => {
     await run(`update org_records set ${COLS.map((c, i) => `${c} = $${i + 3}`).join(", ")}, updated_at = now() where org_id = $1 and id = $2`, [orgId, cur.id, ...COLS.map(c => r[c] ?? null)]);
-    await audit(run, { userId: req.user.id, action: "company.update", target: `record:${cur.id}`, ip: req.ip });
+    await audit(run, { userId: req.user.id, action: "company.update", target: `record:${cur.id}`, data: { kind: cur.kind, org: orgId }, ip: req.ip });
   });
   res.json({ ok: true, id: cur.id, next: `/kompaniya?b=${SECTION[cur.kind]}` });
 }
@@ -209,7 +211,7 @@ export async function actRecord(req, res){
         next = (await insertRecord(run, orgId, req.user.id, { ...cur, due_date: due, status: "active" })).id;
       }
     }
-    await audit(run, { userId: req.user.id, action: `company.${act}`, target: `record:${cur.id}`, ip: req.ip });
+    await audit(run, { userId: req.user.id, action: `company.${act}`, target: `record:${cur.id}`, data: { kind: cur.kind, org: orgId }, ip: req.ip });
   });
   res.json({ ok: true, nextId: next });
 }
@@ -218,7 +220,7 @@ export async function saveRequisites(req, res){
   if (req.user.org_role !== "owner") throw err("forbidden", 403);                    // rekvizitlarni faqat egasi o‘zgartiradi
   const v = vRequisites(req.body);
   await q("update organizations set name = $2, inn = $3, size = $4, req = $5::jsonb where id = $1", [orgId, v.name, v.inn, v.size, JSON.stringify(v.req)]);
-  await audit(q, { userId: req.user.id, action: "company.requisites", target: `org:${orgId}`, ip: req.ip });
+  await audit(q, { userId: req.user.id, action: "company.requisites", target: `org:${orgId}`, data: { org: orgId }, ip: req.ip });
   res.json({ ok: true, next: "/kompaniya?b=rekvizitlar&saqlandi=1" });
 }
 
@@ -307,3 +309,75 @@ export function groupDigest(rows){
 export const insertLetter = (run, orgId, userId, { title, party }) =>
   insertRecord(run, orgId, userId, { kind: "letter", title: clean(title, 300), party: clean(party, 300) || null, direction: "out", category: "boshqa",
     start_date: todayISO(), due_date: null, remind_days: 3, repeat: "none", number: null });
+
+// ---------- Kontragentlar: shartnoma va xatlardan yig‘iladi (alohida jadval yo‘q) ----------
+export async function counterparties(orgId, today = todayISO()){
+  const r = await q(`select min(party) as party, max(party_inn) as inn,
+      count(*) filter (where kind = 'contract' and status = 'active')::int as contracts,
+      count(*) filter (where kind = 'letter')::int as letters,
+      count(*) filter (where status = 'active' and due_date < $2::date)::int as overdue,
+      to_char(min(due_date) filter (where status = 'active' and due_date >= $2::date), 'YYYY-MM-DD') as next_due,
+      coalesce(sum(amount) filter (where kind = 'contract' and status = 'active' and currency = 'UZS'), 0)::text as uzs
+    from org_records where org_id = $1 and party is not null and kind in ('contract','letter')
+    group by lower(regexp_replace(party, '[«»"''[:space:]]', '', 'g')) order by overdue desc, contracts desc, min(party) limit 300`, [orgId, today]);
+  return r.rows;
+}
+
+// ---------- Faollik tarixi: kim, qachon, nima qildi (jurnaldan; matn yozilmaydi, nom — yozuv hali bor bo‘lsa) ----------
+export async function activity(orgId, limit = 100){
+  const r = await q(`select a.at, a.action, a.data->>'kind' as kind, u.name, r.title, r.id as rid
+    from audit_log a left join users u on u.id = a.user_id
+    left join org_records r on a.target = 'record:' || r.id and r.org_id = $1
+    where a.action like 'company.%' and (a.data->>'org')::bigint = $1 order by a.at desc limit $2`, [orgId, limit]);
+  return r.rows.map(x => ({ ...x, rid: x.rid == null ? null : Number(x.rid) }));
+}
+
+// ---------- Excel (CSV) dan import: eksport bilan bir xil ustunlar; vergul yoki nuqtali vergul; sana YYYY-MM-DD yoki DD.MM.YYYY ----------
+export function parseCsv(text){
+  const s = String(text || "").replace(/^\uFEFF/, "");
+  const first = s.split(/\r?\n/, 1)[0] || "", sep = (first.match(/;/g) || []).length > (first.match(/,/g) || []).length ? ";" : ",";
+  const rows = []; let row = [], cur = "", quoted = false;
+  for (let i = 0; i < s.length; i++){
+    const ch = s[i];
+    if (quoted){ if (ch === '"'){ if (s[i + 1] === '"'){ cur += '"'; i++; } else quoted = false; } else cur += ch; }
+    else if (ch === '"' && cur === "") quoted = true;
+    else if (ch === sep){ row.push(cur); cur = ""; }
+    else if (ch === "\n" || ch === "\r"){ if (ch === "\r" && s[i + 1] === "\n") i++; row.push(cur); cur = ""; if (row.some(c => c.trim())) rows.push(row); row = []; }
+    else cur += ch;
+  }
+  row.push(cur); if (row.some(c => c.trim())) rows.push(row);
+  return rows;
+}
+const IMPORT_ALIAS = { "raqami": "number", "№": "number", "nomi": "title", "predmet": "title", "shartnoma predmeti": "title", "kontragent": "party", "stir": "party_inn", "inn": "party_inn",
+  "summa": "amount", "valyuta": "currency", "boshlanish": "start_date", "tuzilgan sana": "start_date", "muddat": "due_date", "tugash sanasi": "due_date", "izoh": "note",
+  "turi": "category", "takror": "repeat", "yo‘nalish": "direction", "sana": "start_date" };
+const toIso = v => { const s = String(v || "").trim(), m = /^(\d{1,2})[./](\d{1,2})[./](\d{4})$/.exec(s); return m ? `${m[3]}-${m[2].padStart(2, "0")}-${m[1].padStart(2, "0")}` : s; };
+export const IMPORT_MAX = 1000;
+export async function importRecords(req, res){
+  const orgId = needOrg(req), kind = req.body?.kind;
+  if (!["contract", "deadline", "doc"].includes(kind)) throw err("option", 400, { label: ["Tur", "Тип"] });
+  const rows = parseCsv(req.body?.csv);
+  if (rows.length < 2) throw Object.assign(err("csvEmpty"), { field: "csv" });
+  if (rows.length - 1 > IMPORT_MAX) throw Object.assign(err("csvBig", 400, { n: IMPORT_MAX }), { field: "csv" });
+  const head = rows[0].map(h => { const k = h.trim().toLowerCase().replace(/^'/, ""); return IMPORT_ALIAS[k] || k; });
+  if (!head.includes("title")) throw Object.assign(err("csvHead"), { field: "csv" });
+  const members = (await membersOf(orgId)).map(m => m.id), ok = [], bad = [];
+  rows.slice(1).forEach((cells, i) => {
+    const b = Object.fromEntries(head.map((h, j) => [h, String(cells[j] ?? "").trim().replace(/^'(?=[=+\-@])/, "")]));
+    for (const k of ["start_date", "due_date"]) if (b[k]) b[k] = toIso(b[k]);
+    if (b.status && b.status !== "active") b._status = b.status;
+    delete b.assignee_id;
+    try { ok.push({ r: vRecord(kind, b, members), done: ["done", "bajarilgan"].includes(String(b._status || "").toLowerCase()) }); }
+    catch (e){ if (bad.length < 20) bad.push({ row: i + 2, field: e.field || null, error: e.key ? msg(req.lang, e.key, e.vars) : "?" }); else bad.push(null); }
+  });
+  if (!ok.length) return res.status(400).json({ error: msg(req.lang, "csvNone"), bad: bad.filter(Boolean), field: "csv" });
+  await tx(async run => {
+    if ((await run("select count(*)::int as n from org_records where org_id = $1", [orgId])).rows[0].n + ok.length > 20000) throw err("tooMany", 409);
+    for (const x of ok){
+      const id = (await insertRecord(run, orgId, req.user.id, x.r)).id;
+      if (x.done) await run("update org_records set status = 'done', done_at = now() where id = $1", [id]);
+    }
+    await audit(run, { userId: req.user.id, action: "company.import", target: `org:${orgId}`, data: { kind, org: orgId, n: ok.length }, ip: req.ip });
+  });
+  res.status(201).json({ ok: true, imported: ok.length, skipped: bad.length, bad: bad.filter(Boolean), next: `/kompaniya?b=${SECTION[kind]}&import=${ok.length}${bad.length ? `&skip=${bad.length}` : ""}` });
+}

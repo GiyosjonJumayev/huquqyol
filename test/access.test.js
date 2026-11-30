@@ -65,6 +65,6 @@ test("Rol «uyi», navbar ro‘yxati va admin bo‘limlari", () => {
   assert.deepEqual(navFor("org"), ["/", "/yuristlar", "/tariflar", "/kompaniya", "/hisob"]);          // kabinet manzil orqali ochiq, navbarda — Kompaniya
   assert.deepEqual(navFor("moderator"), ["/", "/yuristlar", "/tariflar", "/hisob", "/admin"]);
   assert.deepEqual(navFor("admin"), ["/", "/yuristlar", "/tariflar", "/admin"]);              // profil muharriri, kabinet, fuqaro kabineti yo‘q
-  assert.deepEqual(ADMIN_SECTIONS.moderator, ["yurist", "rasm"]);
+  assert.deepEqual(ADMIN_SECTIONS.moderator, ["yurist", "rasm", "baho"]);
   for (const r of RULE_PAGES.filter(x => x.path === "/kabinet" || x.path.startsWith("/hisob"))) assert.ok(!r.roles.includes("admin"), r.path);
 });

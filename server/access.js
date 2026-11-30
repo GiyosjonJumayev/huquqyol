@@ -77,19 +77,19 @@ export const API = [
   { method: "GET",  path: "/api/practice",               roles: ["lawyer", "org"], need: "pro" },
   { method: "GET",  path: "/api/cabinet",                roles: ["lawyer", "org"], need: "pro" },
   { method: "POST", path: "/api/cabinet",                roles: ["lawyer", "org"], need: "pro" },
-  ...["/api/company/records", "/api/company/records/:id", "/api/company/records/:id/:act", "/api/company/requisites", "/api/company/doc/:fmt"]
+  ...["/api/company/records", "/api/company/records/:id", "/api/company/records/:id/:act", "/api/company/requisites", "/api/company/doc/:fmt", "/api/company/import"]
       .map(path => ({ method: "POST", path, roles: ["org"], need: "pro" })),                       // egasi / tashkilot — handler ichida
   { method: "POST", path: "/api/admin/:kind/:id/:act",   roles: ["admin", "moderator"] }        // moderator — faqat ADMIN_ACTS.moderator
 ];
 
 // Admin paneli bo‘limlari va amallari: moderator — faqat yurist arizalari va rasm moderatsiyasi (to‘lov, daromad, rollar yo‘q)
 export const ADMIN_SECTIONS = {
-  admin: ["umumiy", "murojaat", "daromad", "obuna", "yurist", "rasm", "kelishuv", "baza", "users", "jurnal", "parol"],
-  moderator: ["yurist", "rasm"]
+  admin: ["umumiy", "murojaat", "daromad", "obuna", "yurist", "rasm", "baho", "kelishuv", "baza", "users", "jurnal", "parol"],
+  moderator: ["yurist", "rasm", "baho"]
 };
 export const ADMIN_ACTS = {
-  admin: ["lawyer", "photo", "payment", "subscription", "user", "practice"],
-  moderator: ["lawyer", "photo"]
+  admin: ["lawyer", "photo", "review", "payment", "subscription", "user", "practice"],
+  moderator: ["lawyer", "photo", "review"]
 };
 
 // Har bir rolning «uyi»: kirgandan keyin va 403 sahifasidagi havola
