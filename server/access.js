@@ -70,6 +70,7 @@ export const API = [
   { method: "POST", path: "/api/subscriptions",          roles: ["citizen", "lawyer", "org"] },
   { method: "POST", path: "/api/consultations",          roles: ["citizen", "lawyer", "org"] },
   { method: "POST", path: "/api/consultations/:id/:act", roles: ["citizen", "lawyer", "org"] },   // egasi — handler ichida tekshiriladi
+  { method: "GET",  path: "/api/consultations/:id/messages", roles: ["citizen", "lawyer", "org"] }, // «Ish xonasi»: faqat ikki ishtirokchi (handler ichida)   // egasi — handler ichida tekshiriladi
   { method: "POST", path: "/api/lawyers/apply",          roles: ["citizen"] },
   { method: "POST", path: "/api/lawyer/profile",         roles: ["lawyer"] },
   { method: "POST", path: "/api/lawyer/photo",           roles: ["lawyer"] },

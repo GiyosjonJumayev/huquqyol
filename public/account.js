@@ -326,3 +326,57 @@ document.addEventListener("submit", async e => {
     if (bad.length){ badEl.append(...bad.map(b => Object.assign(document.createElement("li"), { textContent: (IMP_BAD[lang] || IMP_BAD.uz).replace("{r}", b.row).replace("{e}", b.error) }))); badEl.hidden = false; }
   } finally { btn.disabled = false; }
 });
+
+// «Ish xonasi»: xabar yuborish (sahifa yangilanmaydi), har 15 soniyada yangi xabarlar (oyna ochiq bo‘lganda), «o‘qildi» belgisi.
+// Matn faqat textContent orqali qo‘yiladi — HTML sifatida hech qachon talqin qilinmaydi.
+const chatList = document.getElementById("msgList");
+if (chatList){
+  let cfg = {}; try { cfg = JSON.parse(document.getElementById("chat-cfg")?.textContent || "{}"); } catch {}
+  const when = d => new Intl.DateTimeFormat("en-GB", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit", hourCycle: "h23", timeZone: cfg.tz || "Asia/Tashkent" }).format(new Date(d)).replace("/", ".");
+  const el = (tag, cls, text) => { const x = document.createElement(tag); if (cls) x.className = cls; if (text != null) x.textContent = text; return x; };
+  const seen = new Set([...chatList.querySelectorAll("li[data-id]")].map(li => Number(li.dataset.id)));
+  const toBottom = () => { chatList.scrollTop = chatList.scrollHeight; };
+  function add(m){
+    if (seen.has(m.id)) return; seen.add(m.id);
+    const li = el("li", `cmsg ${m.mine ? "mine" : "theirs"}${m.kind === "update" ? " upd" : ""}`); li.dataset.id = m.id;
+    const meta = el("p", "mmeta"); meta.append(el("b", "", m.mine ? cfg.me : cfg.other), " · ");
+    const tm = el("time", "", when(m.at)); tm.dateTime = new Date(m.at).toISOString(); meta.append(tm); li.append(meta);
+    if (m.kind === "update"){ const st = el("p", "mstage"); st.append(el("span", "tag", cfg.upd), " ", el("b", "", cfg.stages?.[m.stage] || m.stage || "")); li.append(st); }
+    li.append(el("p", "pre", m.body));
+    chatList.append(li);
+    chatList.dataset.last = String(Math.max(Number(chatList.dataset.last || 0), m.id));
+    document.querySelector("[data-empty]")?.setAttribute("hidden", "");
+  }
+  function markSeen(upTo){
+    if (!upTo) return;
+    chatList.querySelectorAll("li.mine[data-id]").forEach(li => {
+      if (Number(li.dataset.id) <= upTo && !li.querySelector(".mread")){ const m = li.querySelector(".mmeta"); m.append(" · ", el("span", "mread", `✓✓ ${cfg.read}`)); }
+    });
+  }
+  toBottom();
+  const form = document.querySelector("form[data-chat]");
+  if (form){
+    const ta = form.querySelector("textarea");
+    ta.addEventListener("keydown", e => { if (e.key === "Enter" && (e.ctrlKey || e.metaKey)){ e.preventDefault(); form.requestSubmit(); } });
+    form.addEventListener("submit", async e => {
+      e.preventDefault();
+      const text = ta.value.trim(); if (!text){ ta.focus(); return; }
+      const stage = form.elements.stage?.value || "";
+      const btn = form.querySelector('[type="submit"]'); btn.disabled = true; showErr(form, "");
+      try {
+        const d = await send(form.dataset.chat, stage ? { body: text, kind: "update", stage } : { body: text });
+        add(d.message); toBottom(); ta.value = ""; if (form.elements.stage) form.elements.stage.value = ""; ta.focus();
+      } catch (x){ showErr(form, x.message); }
+      finally { btn.disabled = false; }
+    });
+  }
+  // Yangilash: oyna ko‘rinib turganda 15 soniyada bir; xato bo‘lsa jim (keyingi safar qayta)
+  const poll = async () => {
+    if (!document.hidden) try {
+      const r = await fetch(`${chatList.dataset.feed}?after=${chatList.dataset.last || 0}`, { credentials: "same-origin", cache: "no-store" });
+      if (r.ok){ const d = await r.json(); const near = chatList.scrollHeight - chatList.scrollTop - chatList.clientHeight < 80; d.messages.forEach(add); if (d.messages.length && near) toBottom(); markSeen(d.seenUpTo); }
+    } catch {}
+    setTimeout(poll, 15000);
+  };
+  setTimeout(poll, 15000);
+}

@@ -23,7 +23,7 @@ text come from code + verified templates. The app must work fully with no API ke
 npm ci
 cp .env.example .env     # Windows: copy .env.example .env ; set NODE_ENV=development, TRUST_PROXY= (empty)
 npm run dev              # http://localhost:3000 (auto-restart)
-npm test                 # node:test, must stay green (187 tests; 27 DB tests skip without TEST_DATABASE_URL). With a DB run files sequentially: node --test --test-concurrency=1 test/*.test.js
+npm test                 # node:test, must stay green (188 tests; 28 DB tests skip without TEST_DATABASE_URL). With a DB run files sequentially: node --test --test-concurrency=1 test/*.test.js
 npm run test:e2e         # 15 browser tests incl. axe and navbar overlap per role; npm i --no-save playwright && npx playwright install chromium (or CHROME_PATH=…)
 npm run bot              # Telegram bot (long polling); needs TELEGRAM_BOT_TOKEN in .env
 npm run kb               # rebuild server/kb/*.json from scripts/*.py (Windows: python scripts/build-kb.py server/kb)
@@ -81,6 +81,10 @@ become admin), `AI_PROVIDER` (anthropic|gemini; default = whichever key is set, 
   `healthChecks()` = «Huquqiy holat» score from entered data only. Lawyer cabinet tab «Vaqt va hisob» (`fees`, `payments`, `billing`, `timer` in cabinet JSON) →
   `POST /api/lawyer/act/:fmt` (`server/feeDocs.js`, act / invoice, not stored; document blocks `kv`, `table`, `totals`, `sign2`). New-device login mail
   (`users.devices`, sha of browser+OS, `deviceOf()` in `server/auth.js`).
+- Case room «Ish xonasi» (v4.5): `server/portal.js` (table `consultation_messages`; `POST /api/consultations/:id/message` {body, kind:"update", stage},
+  `GET /api/consultations/:id/messages?after=`) — only the two parties (`caseFor`), lawyer-only stage updates (`STAGES`, labels only, never invented dates),
+  mail without text (30 min throttle via `consultations.msg_notified_at`), 20/min limit, read-only after decline/cancel, deleted 90 days after closing (`server/jobs.js`).
+  UI in `server/casePage.js` (tracker + room) and `public/account.js` (`data-chat`, 15 s polling, textContent only).
 - Courts by district: `server/kb/courts.json` (+ `public/courts.js`, `GET /api/courts`).
 - Statistics: `server/stats.js` (counts only; per-day: active users, domains, scenarios, region from the form's district via `server/regions.js`, photo reads, cases sent to lawyers) → `report({ period })` for 7/30/90/365 days vs the previous period. Page `server/statsPage.js` (`/statistika?davr=`), `GET /api/stats?davr=`, `GET /api/stats.csv`. Never store text, IP, or addresses.
 - Case handoff: citizen sends plan + application data to a chosen lawyer (`POST /api/consultations` with `shareCase:true, case:{…}` built in `public/account.js` from localStorage). Stored in `consultations.case_data` (validated per field), visible only to the two parties at `/hisob/ish/:id` (`server/casePage.js`, DOCX/PDF at `/hisob/ish/:id/:fmt`). Withdraw: `/api/consultations/:id/withdraw`; wiped on decline/cancel and 90 days after closing (`server/jobs.js`).

@@ -6,6 +6,7 @@ import { kbFor } from "./kb.js";
 import { buildPlan } from "./plan.js";
 import { toCyrillic } from "../public/translit.js";
 import { fmtDate, fmtMoney } from "../public/i18n.js";
+import { STAGES, MSG_MAX } from "./portal.js";
 
 const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&":"&amp;", "<":"&lt;", ">":"&gt;", '"':"&quot;", "'":"&#39;" }[c]));
 const T = {
@@ -28,26 +29,72 @@ const T = {
   withdrawNote: ["Qaytarib olinsa, yurist bu ishning reja va ariza ma’lumotlarini boshqa ko‘ra olmaydi. So‘rovingiz o‘zi qoladi.", "После отзыва юрист больше не увидит план и данные заявления. Сам запрос останется."],
   back: ["← Hisobim", "← Мой аккаунт"], contacts: ["Aloqa", "Контакты"],
   privacy: ["Bu sahifani faqat siz va tanlangan yurist ko‘radi. Ma’lumot rad etilgan yoki bekor qilingan so‘rovlarda avtomatik o‘chiriladi, yopilgan ishlarda 90 kundan keyin o‘chiriladi.", "Эту страницу видите только вы и выбранный юрист. Данные автоматически удаляются при отклонённых или отменённых запросах, а по закрытым делам — через 90 дней."],
-  sources: ["Manba", "Источник"]
+  sources: ["Manba", "Источник"],
+  // «Ish xonasi»
+  room: ["Ish xonasi", "Комната дела"], roomLead: ["Yozishmani faqat siz va {who} ko‘radi. Telefon raqam yoki parolni yozmang — kerak bo‘lsa, kelishuvdan keyin aloqa ma’lumotlari ochiladi.", "Переписку видите только вы и {who}. Не пишите пароли — контакты откроются после договорённости."],
+  noMsg: ["Hali xabar yo‘q. Savolingizni yozing — javob kelganda e-pochtangizga xabar beramiz.", "Сообщений пока нет. Напишите вопрос — когда придёт ответ, сообщим на почту."],
+  you: ["Siz", "Вы"], write: ["Xabar", "Сообщение"], send: ["Yuborish", "Отправить"], sendHint: ["Ctrl + Enter — yuborish", "Ctrl + Enter — отправить"],
+  kindLbl: ["Xabar turi", "Тип сообщения"], kindText: ["Oddiy xabar", "Обычное сообщение"], kindUpdate: ["Ish bosqichi: {s}", "Этап дела: {s}"],
+  updateTag: ["Bosqich", "Этап"], read: ["o‘qildi", "прочитано"], closedRoom: ["So‘rov yopilgan — yozishma faqat o‘qish uchun.", "Запрос закрыт — переписка только для чтения."],
+  newMsgs: ["Yangi xabar", "Новое сообщение"],
+  st_hujjat: ["Hujjat tayyorlandi", "Документ подготовлен"], st_topshirildi: ["Topshirildi (sud yoki organga)", "Подано (в суд или орган)"], st_majlis: ["Majlis / uchrashuv belgilandi", "Назначено заседание / встреча"],
+  st_javob: ["Javob kutilmoqda", "Ожидается ответ"], st_qaror: ["Qaror chiqdi", "Вынесено решение"], st_ijro: ["Ijroga topshirildi", "Передано на исполнение"], st_boshqa: ["Boshqa yangilik", "Другая новость"],
+  track: ["Ish bosqichlari", "Этапы дела"], tr_requested: ["So‘rov", "Запрос"], tr_offered: ["Narx taklifi", "Предложение цены"], tr_agreed: ["Kelishuv", "Договорённость"], tr_completed: ["Bajarildi", "Выполнено"]
 };
 const L = lang => (k, v = {}) => { const s = (T[k] || [k, k])[lang === "ru" ? 1 : 0].replace(/\{(\w+)\}/g, (_, x) => v[x] ?? ""); return lang === "cyr" ? toCyrillic(s) : s; };
 
-export function casePage({ lang, cssHref, fs, user, accHref, c }){
+const FLOW = ["requested", "offered", "agreed", "completed"];
+// Vaqt: «03.12, 16:18» (Toshkent) — server va brauzerda bir xil (brauzerlarda o‘zbekcha oy nomlari bir xil emas)
+const when = d => new Intl.DateTimeFormat("en-GB", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit", hourCycle: "h23", timeZone: process.env.TZ || "Asia/Tashkent" }).format(new Date(d)).replace("/", ".");
+
+/** Ish holati: So‘rov → Narx taklifi → Kelishuv → Bajarildi (rad etilgan / bekor qilingan — alohida belgi). */
+function tracker(t, c){
+  const at = FLOW.indexOf(c.status), closed = at < 0;
+  return `<nav class="ctrack${closed ? " closed" : ""}" aria-label="${esc(t("track"))}"><ol>${FLOW.map((s, i) => {
+    const st = closed ? "" : i < at ? "done" : i === at ? "now" : "";
+    return `<li class="${st}"${i === at ? ` aria-current="step"` : ""}><span class="dot" aria-hidden="true">${i < at && !closed ? "✓" : i + 1}</span><span>${esc(t("tr_" + s))}</span></li>`; }).join("")}</ol>
+    ${closed ? `<p class="small"><span class="tag">${esc(t("c_" + c.status))}</span></p>` : ""}</nav>`;
+}
+
+/** Yozishma: xabarlar ro‘yxati va yuborish formasi (account.js: data-chat, har 15 soniyada yangilanadi). */
+function room(t, lang, c, messages, me){
+  const other = c.side === "citizen" ? c.lawyer_name : c.citizen_name, open = !["declined", "cancelled"].includes(c.status);
+  const seen = Math.max(0, ...messages.filter(m => m.mine && m.read).map(m => m.id));
+  const item = m => `<li class="cmsg ${m.mine ? "mine" : "theirs"}${m.kind === "update" ? " upd" : ""}" data-id="${m.id}">
+      <p class="mmeta"><b>${esc(m.mine ? t("you") : other)}</b> · <time datetime="${esc(new Date(m.at).toISOString())}">${esc(when(m.at))}</time>${m.mine && m.id <= seen ? ` · <span class="mread">✓✓ ${esc(t("read"))}</span>` : ""}</p>
+      ${m.kind === "update" ? `<p class="mstage"><span class="tag">${esc(t("updateTag"))}</span> <b>${esc(t("st_" + (m.stage || "boshqa")))}</b></p>` : ""}
+      <p class="pre">${esc(m.body)}</p></li>`;
+  const cfg = JSON.stringify({ me: t("you"), other, read: t("read"), upd: t("updateTag"), stages: Object.fromEntries(STAGES.map(s => [s, t("st_" + s)])), tz: process.env.TZ || "Asia/Tashkent", seen }).replace(/</g, "\\u003c");
+  const form = open ? `<form class="chatform" data-chat="/api/consultations/${c.id}/message" novalidate>
+      ${c.side === "lawyer" ? `<div class="field"><label for="ch_kind">${esc(t("kindLbl"))}</label><select id="ch_kind" name="stage"><option value="">${esc(t("kindText"))}</option>${STAGES.map(s => `<option value="${s}">${esc(t("kindUpdate", { s: t("st_" + s) }))}</option>`).join("")}</select></div>` : ""}
+      <div class="field"><label for="ch_body">${esc(t("write"))}</label><textarea id="ch_body" name="body" rows="3" maxlength="${MSG_MAX}" required aria-describedby="ch_hint"></textarea>
+        <span class="hint" id="ch_hint">${esc(t("sendHint"))}</span></div>
+      <p class="rowbtn"><button class="btn primary" type="submit">${esc(t("send"))}</button></p><p class="err" data-err role="alert" hidden></p></form>`
+    : `<p class="note" role="note">${esc(t("closedRoom"))}</p>`;
+  return `<section class="card room" id="xabarlar" aria-labelledby="rmH"><h2 class="sec2" id="rmH">💬 ${esc(t("room"))}</h2>
+    <p class="small muted">${esc(t("roomLead", { who: other }))}</p>
+    <ol class="msgs" id="msgList" data-feed="/api/consultations/${c.id}/messages" data-last="${messages.at(-1)?.id || 0}" aria-live="polite" aria-relevant="additions" tabindex="0" aria-label="${esc(t("room"))}">${messages.map(item).join("")}</ol>
+    <p class="empty" data-empty${messages.length ? " hidden" : ""}>${esc(t("noMsg"))}</p>
+    ${form}<script type="application/json" id="chat-cfg">${cfg}</script></section>`;
+}
+
+export function casePage({ lang, cssHref, fs, user, accHref, c, messages = [] }){
   const t = L(lang), base = lang === "ru" ? "ru" : "uz", kb = kbFor(base), cy = x => lang === "cyr" ? toCyrillic(String(x ?? "")) : String(x ?? "");
   const sc = c.scenario && kb.SCENARIO_BY_ID[c.scenario];
-  const title = sc ? cy(sc.title) : "—";
+  const title = sc ? cy(sc.title) : `№ ${c.id}`;
   const who = c.side === "citizen" ? `${t("sentTo")}: ${c.lawyer_name}` : `${t("sentFrom")}: ${c.citizen_name}`;
   const contacts = c.side === "citizen" ? [c.lawyer_phone, c.lawyer_email] : ["agreed", "completed"].includes(c.status) ? [c.citizen_phone, c.citizen_email] : [];
   const head = `<p><a href="/hisob">${esc(t("back"))}</a></p>
     <h1>${esc(t("title", { t: title }))}</h1>
     <p class="casemeta"><span class="tag">${esc(t("c_" + c.status))}</span> <b>${esc(who)}</b> · ${esc(t("sentAt"))}: ${esc(cy(fmtDate(new Date(c.case_at || c.created_at), base)))}</p>
     ${contacts.filter(Boolean).length ? `<p class="small">${esc(t("contacts"))}: ${contacts.filter(Boolean).map(esc).join(" · ")}</p>` : ""}
-    <p class="lead">${esc(t(c.side === "citizen" ? "leadCitizen" : "leadLawyer"))}</p>
+    ${tracker(t, c)}
+    ${c.case_data ? `<p class="lead">${esc(t(c.side === "citizen" ? "leadCitizen" : "leadLawyer"))}</p>` : ""}
     ${c.message && c.message !== "—" ? `<section class="card"><h2 class="sec2">${esc(t("message"))}</h2><p class="pre">${esc(c.message)}</p></section>` : ""}`;
 
   if (!c.case_data || !sc){
     return page({ lang, cssHref, fs, user, accHref, path: `/hisob/ish/${c.id}`, title: t("title", { t: title }), desc: "",
-      body: `<div class="casepage">${head}<p class="note warn" role="note">${esc(t("withdrawn"))}</p></div>` });
+      body: `<div class="casepage">${head}${room(t, lang, c, messages, user)}${c.case_withdrawn_at ? `<p class="note warn" role="note">${esc(t("withdrawn"))}</p>` : ""}</div>` });
   }
   const d = c.case_data;
   const p = buildPlan({ scenario: d.scenario, triggerDate: d.triggerDate || undefined, form: d.form || {}, lang: base });
@@ -75,6 +122,7 @@ export function casePage({ lang, cssHref, fs, user, accHref, c }){
     <button class="btn ghost danger-o" type="button" data-post="/api/consultations/${c.id}/withdraw" data-confirm="${esc(t("withdrawNote"))}">${esc(t("withdraw"))}</button><p class="err" data-err hidden></p></section>` : "";
   return page({ lang, cssHref, fs, user, accHref, path: `/hisob/ish/${c.id}`, title: t("title", { t: title }), desc: "", body: `
     <div class="casepage">${head}
+      ${room(t, lang, c, messages, user)}
       <div class="casegrid">${deadline}${doc}</div>
       ${steps}${laws}${ev}${fields}
       ${withdraw}

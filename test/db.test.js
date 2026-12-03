@@ -332,7 +332,8 @@ test("Ish paketi: fuqaro reja va arizani tanlagan yuristga yuboradi; faqat ikki 
     assert.match(h, /Karimov Aziz Botirovich/);
     assert.match(h, /lex\.uz/);
     assert.match(h, new RegExp(`/hisob/ish/${id}/docx`));
-    assert.ok(!/\sstyle=/.test(h) && !/<script(?![^>]*\bsrc=)/.test(h));
+    // CSP: inline stil va bajariladigan inline skript yo‘q (JSON ma’lumot bloki bajarilmaydi — ruxsat)
+    assert.ok(!/\sstyle=/.test(h) && !/<script(?![^>]*\b(?:src=|type="application\/json"))/.test(h));
   }
   assert.match(await (await citizen.get(`/hisob/ish/${id}`)).text(), /data-post="\/api\/consultations\/\d+\/withdraw"/);
   assert.doesNotMatch(await (await lawyer.get(`/hisob/ish/${id}`)).text(), /withdraw/);
@@ -349,8 +350,8 @@ test("Ish paketi: fuqaro reja va arizani tanlagan yuristga yuboradi; faqat ikki 
   assert.equal((await admin.get(`/hisob/ish/${id}`)).status, 403);
   assert.equal((await guest.get(`/hisob/ish/${id}`)).status, 303);
   // Hisobim: ikkala tomonda ish havolasi
-  assert.match(await (await citizen.get("/hisob")).text(), new RegExp(`href="/hisob/ish/${id}"`));
-  assert.match(await (await lawyer.get("/hisob")).text(), new RegExp(`href="/hisob/ish/${id}"`));
+  assert.match(await (await citizen.get("/hisob")).text(), new RegExp(`href="/hisob/ish/${id}#xabarlar"`));
+  assert.match(await (await lawyer.get("/hisob")).text(), new RegExp(`href="/hisob/ish/${id}#xabarlar"`));
   // Jurnal: yuborish, yurist ko‘rgani va yuklab olgani yoziladi
   const logs = (await db.q("select action from audit_log where target = $1 order by id", [`consultation:${id}`])).rows.map(r => r.action);
   assert.ok(logs.includes("case.share") && logs.includes("case.view") && logs.includes("case.download"), logs.join(","));

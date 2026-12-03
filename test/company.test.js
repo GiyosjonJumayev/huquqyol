@@ -231,6 +231,52 @@ test("Yurist bahosi: faqat bajarilgan ishga, bir marta; javob; moderator yashira
   assert.doesNotMatch(await (await cit.get("/yuristlar")).text(), /1 ta baho/);
 });
 
+test("Ish xonasi: faqat ikki ishtirokchi, bosqich faqat yuristdan, o‘qilganlik, matnsiz xat, yopilgan so‘rovda yozib bo‘lmaydi", opts, async () => {
+  const lw = client(); await reg(lw, { name: "Sardor Vakil", email: "sardor.v@test.uz", role: "lawyer" });
+  const lid = Number((await db.one("select id from lawyer_profiles where name = 'Sardor Vakil'")).id);
+  const cit = client(); await reg(cit, { name: "Gulnora Aliyeva", email: "gulnora@test.uz" });
+  const cid = Number((await db.one("select id from users where email = 'gulnora@test.uz'")).id);
+  const con = Number((await db.one("insert into consultations(lawyer_id, citizen_id, message, status) values ($1, $2, 'Ijara puli qaytarilmadi', 'requested') returning id", [lid, cid])).id);
+  mail.length = 0;
+  // Fuqaro yozadi — yuristga matnsiz xat; HTML matn sifatida saqlanadi
+  let r = await cit.json(`/api/consultations/${con}/message`, { body: "Salom! <script>x</script>\n\nHujjatlar tayyor." });
+  assert.equal(r.status, 201); assert.equal(r.message.mine, true);
+  const m1 = mail.find(x => x.kind === "message");
+  assert.ok(m1); assert.equal(m1.to, "sardor.v@test.uz"); assert.doesNotMatch(m1.text, /Hujjatlar tayyor/); assert.match(m1.link, new RegExp(`/hisob/ish/${con}#xabarlar$`));
+  // 30 daqiqa ichida ikkinchi xat yo‘q
+  await cit.json(`/api/consultations/${con}/message`, { body: "Yana bir savol" });
+  assert.equal(mail.filter(x => x.kind === "message").length, 1);
+  // Bo‘sh, juda uzun, fuqaro «bosqich» yubora olmaydi, begona — 404, mehmon — 401
+  assert.equal((await cit.json(`/api/consultations/${con}/message`, { body: "   " })).field, "body");
+  assert.equal((await cit.json(`/api/consultations/${con}/message`, { body: "x".repeat(4001) })).field, "body");
+  assert.equal((await cit.json(`/api/consultations/${con}/message`, { body: "Bosqich", kind: "update", stage: "qaror" })).status, 403);
+  const other = client(); await reg(other, { name: "Begona Kishi", email: "begona.x@test.uz" });
+  assert.equal((await other.json(`/api/consultations/${con}/message`, { body: "Salom" })).status, 404);
+  assert.equal((await other.get(`/api/consultations/${con}/messages`)).status, 404);
+  assert.equal((await client().get(`/api/consultations/${con}/messages`)).status, 401);
+  // «Hisobim»da yuristga o‘qilmagan belgi
+  assert.match(await (await lw.get("/hisob")).text(), /Ish xonasi <span class="cnt alert">2/);
+  // Yurist sahifani ochadi: xabarlar o‘qilgan; HTML qochirilgan; bosqich yangilanishi
+  const page = await (await lw.get(`/hisob/ish/${con}`)).text();
+  assert.match(page, /&lt;script&gt;x&lt;\/script&gt;/); assert.doesNotMatch(page, /<script>x<\/script>/); assert.match(page, /Bosqich yangilanishi|Ish bosqichi: Qaror chiqdi/);
+  assert.equal((await db.one("select count(*)::int n from consultation_messages where consultation_id = $1 and read_at is null", [con])).n, 0);
+  r = await lw.json(`/api/consultations/${con}/message`, { body: "Da’vo 12-dekabrda topshirildi", kind: "update", stage: "topshirildi" });
+  assert.equal(r.message.kind, "update"); assert.equal(r.message.stage, "topshirildi");
+  // Fuqaro yangilanishlarni oladi: after bo‘yicha faqat yangilari, o‘zining xabarlari «o‘qildi»
+  const first = Number((await db.one("select min(id) as id from consultation_messages where consultation_id = $1", [con])).id);
+  const feed = await (await cit.get(`/api/consultations/${con}/messages?after=${first}`)).json();
+  assert.equal(feed.messages.length, 2); assert.equal(feed.messages.at(-1).stage, "topshirildi"); assert.ok(feed.seenUpTo >= first);
+  // Bekor qilingan so‘rov — faqat o‘qish
+  await db.q("update consultations set status = 'cancelled' where id = $1", [con]);
+  assert.equal((await cit.json(`/api/consultations/${con}/message`, { body: "Salom" })).status, 409);
+  assert.match(await (await cit.get(`/hisob/ish/${con}`)).text(), /faqat o‘qish uchun/);
+  // Yopilganiga 90 kun o‘tgach — xabarlar o‘chadi
+  await db.q("update consultations set updated_at = now() - interval '91 days' where id = $1", [con]);
+  const { runJobs } = await import("../server/jobs.js");
+  await runJobs();
+  assert.equal((await db.one("select count(*)::int n from consultation_messages where consultation_id = $1", [con])).n, 0);
+});
+
 test("Kompaniya v4.4: ishonchnoma va litsenziya reestri, huquqiy holat ko‘rsatkichi", opts, async () => {
   const c = client();
   assert.equal((await c.post("/api/auth/login", { email: "aziza@test.uz", password: PW })).status, 200);

@@ -1,5 +1,14 @@
 # O‘zgarishlar tarixi
 
+## 4.5.0 — 2026-12-03 · «Ish xonasi»: yurist va fuqaro uchun yopiq yozishma
+- **Ish xonasi** (`/hisob/ish/:id`): har bir yuristga yuborilgan so‘rov uchun yopiq kanal — xabarlarni faqat fuqaro va tanlangan yurist ko‘radi.
+  Ish holati ko‘rsatkichi (So‘rov → Narx taklifi → Kelishuv → Bajarildi), yurist **ish bosqichini** belgilaydi (hujjat tayyor, topshirildi,
+  majlis, javob kutilmoqda, qaror, ijro), «✓✓ o‘qildi» belgisi, Ctrl + Enter bilan yuborish, sahifa ochiq turganda 15 soniyada yangilanish.
+- «Hisobim»dagi har bir so‘rovda «Ish xonasi» tugmasi va o‘qilmagan xabarlar soni.
+- **Maxfiylik va xavfsizlik:** xatga xabar matni qo‘shilmaydi (faqat «yangi xabar bor» va havola, bir ishga 30 daqiqada ko‘pi bilan bitta xat);
+  rad etilgan / bekor qilingan so‘rovda yozib bo‘lmaydi; daqiqasiga 20 xabar chegarasi; boshqaruv va yo‘nalish belgilarisiz matn; yopilgan ishlarda
+  xabarlar 90 kundan keyin o‘chiriladi. Maxfiylik siyosati yangilandi.
+
 ## 4.4.0 — 2026-11-30 · Yurist uchun vaqt va hisob-kitob, kompaniya uchun ishonchnoma va litsenziyalar
 - **Yurist Pro — «Vaqt va hisob»:** taymer (ish ustida ishlaganda yoqiladi, 6 daqiqalik aniqlikda stavka bo‘yicha yoziladi, sahifa yopilsa ham to‘xtamaydi),
   xizmat va olingan to‘lovlarni yozish, ish bo‘yicha qarz, oy bo‘yicha ko‘rsatkichlar. Bir tugma bilan **bajarilgan ishlar dalolatnomasi** va **to‘lov uchun hisob**

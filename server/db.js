@@ -206,7 +206,17 @@ const MIGRATIONS = [
   // v4.4: ishonchnomalar va litsenziyalar reestri; yangi qurilmadan kirish haqida xabar (brauzer izlari — faqat sha256)
   `alter table org_records drop constraint if exists org_records_kind_check;
    alter table org_records add constraint org_records_kind_check check (kind in ('contract','deadline','letter','doc','poa','license'));
-   alter table users add column if not exists devices text[] not null default '{}';`
+   alter table users add column if not exists devices text[] not null default '{}';`,
+  // v4.5: «Ish xonasi» — yurist va fuqaro xabarlari (faqat ikki ishtirokchi; yopilgan ishlarda 90 kundan keyin o‘chiriladi)
+  `create table consultation_messages(
+     id bigserial primary key,
+     consultation_id bigint not null references consultations(id) on delete cascade,
+     sender_id bigint references users(id) on delete set null,
+     kind text not null default 'text' check (kind in ('text','update')),
+     stage text, body text not null,
+     created_at timestamptz not null default now(), read_at timestamptz);
+   create index consultation_messages_c on consultation_messages(consultation_id, id);
+   alter table consultations add column if not exists msg_notified_at timestamptz;`
 ];
 
 let pool = null;

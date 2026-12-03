@@ -39,6 +39,7 @@ initDb();
 import { securityHeaders, requireJson, rateLimit, sameOrigin, httpsRedirect } from "./security.js";
 import { vAnalyze, vPlan, vDocument } from "./validate.js";
 import { cyrillicModel } from "../public/translit.js";
+import { messagesOf, markRead, getMessages } from "./portal.js";
 import { vFeeDoc, feeModel } from "./feeDocs.js";
 import { domainCardsHTML, examplesHTML, siteNav, siteFooter, a11yDialogHTML } from "../public/shared.js";
 import { makeT, LANGS, HTML_LANG } from "../public/i18n.js";
@@ -231,6 +232,8 @@ app.post("/api/team/invite/:ref/cancel", needDb, wrap(cancelInvite));
 app.post("/api/team/accept", needDb, wrap(acceptInvite));
 app.post("/api/team/members/:id/remove", needDb, wrap(removeMember));
 app.get("/api/team/cabinet", needDb, wrap(getTeamCabinet));
+// «Ish xonasi»: yangi xabarlar (faqat ikki ishtirokchi — handler ichida)
+app.get("/api/consultations/:id/messages", needDb, wrap(getMessages));
 // Obuna va kelishuvlar
 app.post("/api/subscriptions", needDb, rateLimit({ max: Number(process.env.AUTH_RATE || 10) * 2, name:"sub" }), wrap(subscribe));
 app.post("/api/consultations", needDb, rateLimit({ max: 10, name:"cons" }), wrap(requestConsultation));
@@ -372,7 +375,9 @@ app.get("/hisob/ish/:id", (req, res, next) => dbEnabled() ? next() : res.status(
   const c = await caseFor(a.user, a.id);
   if (!c) return null;
   if (c.side === "lawyer" && c.case_data) await audit(q, { userId: a.user.id, action: "case.view", target: `consultation:${c.id}`, ip: a.req.ip });
-  return casePage({ ...a, c });
+  const messages = await messagesOf(c.id, a.user.id);
+  if (messages.some(m => !m.mine && !m.read)) await markRead(c.id, a.user.id);
+  return casePage({ ...a, c, messages });
 }));
 app.get("/hisob/ish/:id/:fmt", (req, res, next) => (async () => {
   const fmt = req.params.fmt;

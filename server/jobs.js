@@ -30,6 +30,9 @@ export async function runJobs(now = Date.now()){
     // Ish paketi (reja + ariza) yopilgan kelishuvlarda 90 kundan keyin o‘chiriladi (maxfiylik siyosatidagi va’da)
     r.cases = await n(`update consultations set case_data = null, case_withdrawn_at = now() where case_data is not null
       and status in ('completed','declined','cancelled') and updated_at < now() - interval '90 days'`);
+    // «Ish xonasi» xabarlari ham yopilgan ishlarda 90 kundan keyin o‘chiriladi
+    r.messages = await n(`delete from consultation_messages m using consultations c where c.id = m.consultation_id
+      and c.status in ('completed','declined','cancelled') and c.updated_at < now() - interval '90 days'`);
     await run("delete from audit_log where at < now() - interval '3 years'");
     // Kompaniya: kunlik eslatma (ertalab 8 dan keyin, tashkilotga kuniga bir marta) — faqat sarlavha, kontragent va sana
     r.digest = 0;

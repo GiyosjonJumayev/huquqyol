@@ -1779,3 +1779,36 @@ a.stattile{color:var(--ink);text-decoration:none}
 a.stattile:hover{border-color:var(--accent)}
 .tag.ok{background:var(--accent-soft);color:var(--accent-ink)}
 .kabstats{grid-template-columns:repeat(auto-fit,minmax(150px,1fr))}
+
+/* ---------- Ish xonasi (v4.5) ---------- */
+.ctrack ol{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;counter-reset:none}
+.ctrack li{display:flex;align-items:center;gap:8px;padding:8px 10px;border:1px solid var(--line);border-radius:999px;background:var(--surface);color:var(--muted);font-size:calc(13.5px * var(--fs));min-width:0}
+.ctrack li > span:last-child{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.ctrack .dot{flex:0 0 24px;height:24px;display:grid;place-items:center;border-radius:50%;background:var(--chip);color:var(--ink);font-weight:700;font-size:12px}
+.ctrack li.done{color:var(--ink)}
+.ctrack li.done .dot{background:var(--accent-soft);color:var(--accent-ink)}
+.ctrack li.now{border-color:var(--accent);color:var(--ink);font-weight:600}
+.ctrack li.now .dot{background:var(--accent);color:var(--on-sem)}
+.ctrack.closed li{opacity:.6}
+.ctrack p{margin:6px 0 0}
+@media (max-width:640px){.ctrack ol{grid-template-columns:repeat(2,minmax(0,1fr))}}
+.room{display:grid;gap:8px}
+.room h2{margin:0}
+.msgs{list-style:none;margin:0;padding:10px;display:flex;flex-direction:column;gap:10px;max-height:min(60vh,520px);overflow-y:auto;background:var(--bg);border:1px solid var(--line);border-radius:14px}
+.msgs:empty{display:none}
+.cmsg{max-width:min(78%,560px);padding:10px 14px;border-radius:16px;background:var(--surface);border:1px solid var(--line)}
+.cmsg.mine{align-self:flex-end;background:var(--accent-soft);border-color:transparent;border-bottom-right-radius:4px}
+.cmsg.theirs{align-self:flex-start;border-bottom-left-radius:4px}
+.cmsg.upd{border-left:4px solid var(--saffron)}
+.cmsg p{margin:0}
+.cmsg .mmeta{font-size:calc(12.5px * var(--fs));color:var(--muted);margin-bottom:4px}
+.cmsg .mstage{margin-bottom:4px}
+.cmsg .mread{color:var(--accent)}
+.chatform{display:grid;gap:8px}
+.chatform textarea{min-height:84px;resize:vertical}
+.chatform .rowbtn{justify-content:flex-end;margin:0}
+@media (max-width:560px){.cmsg{max-width:92%}}
+.btn .cnt{display:inline-block;min-width:22px;margin-left:4px;padding:0 7px;border-radius:99px;font-size:calc(12px * var(--fs));text-align:center;background:var(--stamp);color:var(--on-sem)}
+.msgs > li.cmsg{display:block}
+.cmsg .mread{font-weight:600}
+.ctrack li.done .dot{background:var(--accent);color:var(--on-sem)}

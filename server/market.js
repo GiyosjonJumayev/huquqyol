@@ -5,6 +5,7 @@
 //    yurist bajarilganini belgilaydi. Platforma komissiyasi (COMMISSION_PCT, standart 10%) yuristdan undiriladi.
 //  • Katalog: admin tasdiqlagan yuristlar (litsenziya tekshirilgan) namuna profillar bilan birga chiqadi.
 import { submitReview, replyReview, moderateReview } from "./reviews.js";
+import { postMessage, unreadFor } from "./portal.js";
 import { q, one, tx, dbEnabled } from "./db.js";
 import { clean, ValidationError, vDocument, vForm } from "./validate.js";
 import { stats } from "./stats.js";
@@ -127,6 +128,7 @@ export async function actConsultation(req, res){
   const act = req.params.act, f = FLOW[act];
   if (act === "review") return submitReview(req, res);                     // fuqaro: bajarilgan ishga baho
   if (act === "reply") return replyReview(req, res);                       // yurist: bahoga javob
+  if (act === "message") return postMessage(req, res);                     // «Ish xonasi»: xabar yoki bosqich yangilanishi
   // Fuqaro ish paketini istalgan vaqtda qaytarib oladi: ma’lumot bazadan o‘chiriladi, so‘rov o‘zi qoladi
   if (act === "withdraw"){
     const id = int(req.params.id, 1e12);
@@ -172,6 +174,8 @@ export async function consultationsFor(user){
   const asLawyer = lawyer ? (await q(`select c.*, (c.case_data is not null) as has_case, u.name as citizen_name, u.phone as citizen_phone, u.email as citizen_email,
     rv.rating, rv.text as review_text, rv.reply as review_reply, rv.hidden as review_hidden from consultations c
     join users u on u.id = c.citizen_id left join reviews rv on rv.consultation_id = c.id where c.lawyer_id = $1 order by c.created_at desc limit 200`, [lawyer.id])).rows : [];
+  const unread = await unreadFor(user.id);
+  for (const c of [...asCitizen, ...asLawyer]) c.unread = unread.get(Number(c.id)) || 0;
   return { lawyer, asCitizen, asLawyer };
 }
 
