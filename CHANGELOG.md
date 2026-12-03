@@ -1,5 +1,15 @@
 # O‘zgarishlar tarixi
 
+## 4.7.0 — 2026-12-03 · Kompaniya ichida kelishish (tasdiqlash)
+- **«Kelishish» bo‘limi:** shartnoma, xat yoki ichki hujjatni 1–5 hamkasbga yuborish — **navbat bilan** (keyingisi oldingisi tasdiqlagach ko‘radi)
+  yoki **bir vaqtda**. Har biri «Tasdiqlayman» (izoh bilan) yoki «Rad etaman» (sabab majburiy) deydi; bitta rad — kelishuv to‘xtaydi.
+  Ixtiyoriy izoh («nimaga e’tibor bersin») va kelishish muddati (foydalanuvchi kiritadi).
+- **Kelishilgan nusxa = tasdiqlangan nusxa:** kelishuv paytida yozuv tahrirlansa, qarorlar bekor bo‘lib, kelishuv yangi nusxa bilan qaytadan boshlanadi.
+- «Mendan kutilmoqda / Men yuborganlar / Hammasi» ko‘rinishlari, har bir qadam va izoh, to‘liq tarix (kim, qachon, nima dedi).
+  Shartnomalar ro‘yxatida holat belgisi («kelishuvda 1/2», «tasdiqlangan», «rad etilgan») va «Kelishishga yuborish» tugmasi; panelda «Sizdan kelishuv kutilmoqda».
+- Xatlar: navbatdagi kelishuvchiga, natija — tashabbuskorga (rad sababi bilan); «Eslatma yuborish» (12 soatda bir marta); tashabbuskor yoki egasi bekor qila oladi.
+- Yozish obuna bilan (`need:"pro"`), boshqa tashkilot kelishuvlari ko‘rinmaydi (404).
+
 ## 4.6.0 — 2026-12-03 · E-IMZO bilan imzolash
 - **Arizani E-IMZO bilan imzolash** (ish sahifasi, «Elektron imzo» bloki): fuqaro ham, yurist ham kompyuteridagi E-IMZO dasturi orqali
   o‘z ERI kalitini tanlaydi (muddati o‘tgan kalitlar o‘chirilgan ko‘rinadi), parolni E-IMZO o‘z oynasida so‘raydi. Tashqi skript yo‘q —

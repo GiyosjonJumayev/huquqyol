@@ -85,6 +85,7 @@ export const API = [
   { method: "POST", path: "/api/lawyer/act/:fmt",       roles: ["lawyer", "org"], need: "pro" },   // dalolatnoma / to‘lov hisobi (saqlanmaydi)
   ...["/api/company/records", "/api/company/records/:id", "/api/company/records/:id/:act", "/api/company/requisites", "/api/company/doc/:fmt", "/api/company/import"]
       .map(path => ({ method: "POST", path, roles: ["org"], need: "pro" })),                       // egasi / tashkilot — handler ichida
+  { method: "POST", path: "/api/company/approvals/:id/:act", roles: ["org"], need: "pro" },          // kelishish: tasdiqlash / rad / bekor / eslatma (handler ichida)
   { method: "POST", path: "/api/admin/:kind/:id/:act",   roles: ["admin", "moderator"] }        // moderator — faqat ADMIN_ACTS.moderator
 ];
 

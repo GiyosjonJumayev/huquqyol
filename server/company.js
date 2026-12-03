@@ -10,6 +10,7 @@ import { msg } from "./i18n.js";
 import { teamPlan } from "./team.js";
 import { PRACTICE } from "./kb.js";
 import { toISO, addMonths, parseISO } from "./dates.js";
+import { startApproval, restartOnEdit, notifyRestart } from "./approvals.js";
 
 const err = (key, status = 400, vars) => Object.assign(new ValidationError(key, vars), { status });
 // Maydon yorliqlari [uz, ru] — xato matnida va brauzerda maydonni belgilash uchun (field)
@@ -224,18 +225,23 @@ export async function updateRecord(req, res){
   const members = (await membersOf(orgId)).map(m => m.id);
   const r = vRecord(cur.kind, { ...req.body, direction: req.body?.direction || cur.direction }, members);
   if (r.kind === "letter" && !r.number) r.number = cur.number;
-  await tx(async run => {
+  const again = await tx(async run => {
     await run(`update org_records set ${COLS.map((c, i) => `${c} = $${i + 3}`).join(", ")}, updated_at = now() where org_id = $1 and id = $2`, [orgId, cur.id, ...COLS.map(c => r[c] ?? null)]);
     await audit(run, { userId: req.user.id, action: "company.update", target: `record:${cur.id}`, data: { kind: cur.kind, org: orgId }, ip: req.ip });
+    // Kelishuvdagi yozuv o‘zgardi — qarorlar bekor, kelishuv yangi nusxa bilan qaytadan
+    const fresh = (await run(`select ${SEL} from org_records where id = $1`, [cur.id])).rows[0];
+    return restartOnEdit(run, cur.id, req.user.id, fresh);
   });
+  if (again.length) await notifyRestart(req, again, r.title);
   res.json({ ok: true, id: cur.id, next: `/kompaniya?b=${SECTION[cur.kind]}` });
 }
 const STEP = { month: 1, quarter: 3, year: 12 };
 export async function actRecord(req, res){
   const orgId = needOrg(req), act = req.params.act;
-  if (!["done", "reopen", "delete"].includes(act)) throw err("notFound", 404);
+  if (!["done", "reopen", "delete", "approval"].includes(act)) throw err("notFound", 404);
   const cur = await getRecord(orgId, req.params.id);
   if (!cur) throw err("notFound", 404);
+  if (act === "approval") return startApproval(req, res, cur, await membersOf(orgId));
   let next = null;
   await tx(async run => {
     if (act === "delete") await run("delete from org_records where org_id = $1 and id = $2", [orgId, cur.id]);

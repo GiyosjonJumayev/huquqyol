@@ -1834,3 +1834,44 @@ a.stattile:hover{border-color:var(--accent)}
 .vform input{font-family:ui-monospace,Consolas,monospace;letter-spacing:.06em;text-transform:uppercase}
 .vres h2 .tag{vertical-align:middle}
 .wrapcode{word-break:break-all}
+
+/* Kelishish (v4.7): kompaniya ichida shartnoma va hujjatlarni tasdiqlash */
+.aplert{display:flex;flex-wrap:wrap;align-items:center;gap:10px;justify-content:space-between}
+.aptabs{display:flex;flex-wrap:wrap;gap:8px;margin:14px 0}
+.aptabs .chip{text-decoration:none;border:1px solid transparent}
+.aptabs .chip.on{background:var(--accent);color:var(--on-sem)}
+.aptabs .chip:hover{border-color:var(--accent)}
+.aplist{display:grid;gap:14px}
+.apcard{margin:0}
+.apcard.myturn{border-color:var(--saffron);box-shadow:0 0 0 2px color-mix(in srgb, var(--saffron) 35%, transparent)}
+.aphead{display:flex;flex-wrap:wrap;justify-content:space-between;gap:8px;align-items:flex-start}
+.aphead h3{margin:0}
+.aptitle{font-family:var(--f-display);font-size:calc(20px * var(--fs));line-height:1.25}
+.aptitle a{color:var(--ink);text-decoration-color:var(--line)}
+.aptitle a:hover{text-decoration-color:var(--accent)}
+.aphead .late{color:var(--stamp);font-weight:600}
+.apnote{margin:8px 0;padding:10px 12px;border-left:4px solid var(--saffron);background:var(--bg);border-radius:8px}
+.apsteps{list-style:none;margin:12px 0;padding:0;display:grid;gap:8px}
+.apstep{display:flex;gap:10px;align-items:flex-start}
+.apstep .dot{flex:0 0 26px;height:26px;display:grid;place-items:center;border-radius:50%;background:var(--chip);color:var(--ink);font-weight:700;font-size:12px}
+.apstep.approved .dot{background:var(--accent);color:var(--on-sem)}
+.apstep.rejected .dot{background:var(--stamp);color:var(--on-sem)}
+.apstep.now .dot{background:var(--saffron);color:#2A2420}
+.apstep.now > span > b{color:var(--ink)}
+.apc{display:inline-block;margin-top:2px;color:var(--muted)}
+.apdecide{display:grid;grid-template-columns:1fr auto;gap:12px;align-items:start;padding:12px;border:1px dashed var(--line);border-radius:14px;margin:10px 0}
+.apdecide .kform{margin:0}
+.apno > summary{list-style:none;cursor:pointer}
+.apno > summary::-webkit-details-marker{display:none}
+.apno[open]{grid-column:1 / -1}
+.aphist summary{cursor:pointer;color:var(--muted)}
+.aphist ul{margin:8px 0 0;padding-left:18px}
+.apwho{border:0;margin:0;padding:0}
+.apwho legend{font-weight:600;margin-bottom:6px}
+.tag.ap-pending{background:color-mix(in srgb, var(--saffron) 22%, var(--surface));color:var(--warn)}
+.tag.ap-approved{background:var(--accent-soft);color:var(--accent)}
+.tag.ap-rejected{background:var(--danger-bg);color:var(--stamp)}
+.tag.ap-cancelled{background:var(--chip);color:var(--muted)}
+a.tag{text-decoration:none}
+@media (max-width:640px){ .apdecide{grid-template-columns:1fr} }
+.ctable .tag{white-space:nowrap}

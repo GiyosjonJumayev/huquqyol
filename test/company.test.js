@@ -429,3 +429,95 @@ SHA-256: ${prep.sha}$`));
   assert.equal((await db.one("select count(*)::int n from signatures where consultation_id = $1", [con])).n, 0);
   assert.match(await (await guest.get(`/imzo/${code}`)).text(), /Bunday kod topilmadi/);
 });
+
+test("Kelishish: navbat bilan va bir vaqtda, faqat navbatdagi qaror beradi, rad — sabab bilan, tahrir kelishuvni qaytadan boshlaydi, xatlar, eslatma, bekor qilish", opts, async () => {
+  const own = client(); await reg(own, { name: "Dilnoza Rahimova", email: "dilnoza@test.uz", role: "org", orgName: "«Kelishuv» MChJ" });
+  const org = Number((await db.one("select org_id from users where email = 'dilnoza@test.uz'")).org_id);
+  const mk = async (name, email) => { const c = client(); await reg(c, { name, email });
+    const id = Number((await db.one("update users set org_id = $2, org_role = 'member', role = 'org' where email = $1 returning id", [email, org])).id); return { c, id }; };
+  const bob = await mk("Bobur Aliyev", "bobur.k@test.uz"), kam = await mk("Kamola Yusupova", "kamola.k@test.uz");
+  const out = client(); await reg(out, { name: "Begona Firma", email: "begona.f@test.uz", role: "org", orgName: "«Begona» MChJ" });
+  const outId = Number((await db.one("select id from users where email = 'begona.f@test.uz'")).id);
+  let r = await own.json("/api/company/records", { kind: "contract", title: "Yetkazib berish shartnomasi", party: "«Tarmoq» MChJ", amount: "15000000", currency: "UZS", due_date: iso(90) });
+  assert.equal(r.status, 201); const rec = r.id;
+  const send = (c, b) => c.json(`/api/company/records/${rec}/approval`, b);
+  // Tekshiruvlar: hech kim, o‘zi, begona, takror
+  assert.equal((await send(own, {})).field, "a1");
+  const me = Number((await db.one("select id from users where email = 'dilnoza@test.uz'")).id);
+  assert.equal((await send(own, { a1: me })).field, "a1");
+  assert.equal((await send(own, { a1: outId })).field, "a1");
+  assert.equal((await send(own, { a1: bob.id, a2: bob.id })).field, "a2");
+  // Navbat bilan: xat faqat birinchisiga
+  mail.length = 0;
+  r = await send(own, { a1: bob.id, a2: kam.id, mode: "seq", note: "Jarima bandiga qarang" });
+  assert.equal(r.status, 201);
+  assert.deepEqual(mail.filter(m => m.kind === "approval").map(m => m.to), ["bobur.k@test.uz"]);
+  assert.match(mail[0].subject, /Yetkazib berish shartnomasi/);
+  assert.equal((await send(own, { a1: kam.id })).status, 409);                             // bitta yozuv — bitta faol kelishuv
+  const ap = Number((await db.one("select id from approvals where record_id = $1 and status = 'pending'", [rec])).id);
+  const act = (c, a, b = {}) => c.json(`/api/company/approvals/${ap}/${a}`, b);
+  // Kamola hali navbatda emas; begona tashkilot — 404; mehmon — 401
+  assert.equal((await act(kam.c, "approve")).status, 403);
+  assert.equal((await act(out, "approve")).status, 404);
+  assert.equal((await client().json(`/api/company/approvals/${ap}/approve`, {})).status, 401);
+  // «Mendan kutilmoqda»: Boburda bor, Kamolada yo‘q
+  assert.match(await (await bob.c.get("/kompaniya?b=kelishuv")).text(), /Sizdan kelishuv kutilmoqda|Tasdiqlayman/);
+  assert.doesNotMatch(await (await kam.c.get("/kompaniya?b=kelishuv&kimdan=menga")).text(), /approvals\/\d+\/approve/);
+  mail.length = 0;
+  r = await act(bob.c, "approve", { comment: "Rozi" });
+  assert.equal(r.status, 200); assert.equal(r.state, "pending");
+  assert.deepEqual(mail.filter(m => m.kind === "approval").map(m => m.to), ["kamola.k@test.uz"]);
+  // Egasi yozuvni o‘zgartirdi — qarorlar bekor, navbat yana Boburda
+  mail.length = 0;
+  r = await own.json(`/api/company/records/${rec}`, { title: "Yetkazib berish shartnomasi (2-tahrir)", party: "«Tarmoq» MChJ", amount: "16000000", currency: "UZS", due_date: iso(90) });
+  assert.equal(r.status, 200);
+  assert.equal((await db.one("select count(*)::int n from approval_steps where approval_id = $1 and decision = 'pending'", [ap])).n, 2);
+  assert.deepEqual(mail.filter(m => m.kind === "approval").map(m => m.to), ["bobur.k@test.uz"]);
+  assert.equal((await act(kam.c, "approve")).status, 403);
+  assert.equal((await act(bob.c, "approve")).status, 200);
+  // Rad: sabab majburiy; tashabbuskorga sabab bilan xat
+  assert.equal((await act(kam.c, "reject", { comment: "  " })).field, "comment");
+  mail.length = 0;
+  r = await act(kam.c, "reject", { comment: "To‘lov muddati 10 kun bo‘lsin" });
+  assert.equal(r.state, "rejected");
+  const no = mail.find(m => m.kind === "approvalNo");
+  assert.equal(no.to, "dilnoza@test.uz"); assert.match(no.text, /To‘lov muddati 10 kun/);
+  assert.equal((await act(bob.c, "approve")).status, 409);                                // yakunlangan
+  // Bir vaqtda: ikkalasiga xat, ikkalasi tasdiqlasa — «Tasdiqlangan»
+  mail.length = 0;
+  r = await send(own, { a1: bob.id, a2: kam.id, mode: "all" }); assert.equal(r.status, 201);
+  assert.deepEqual(mail.filter(m => m.kind === "approval").map(m => m.to).sort(), ["bobur.k@test.uz", "kamola.k@test.uz"]);
+  const ap2 = r.id;
+  assert.equal((await kam.c.json(`/api/company/approvals/${ap2}/approve`, {})).state, "pending");
+  mail.length = 0;
+  assert.equal((await bob.c.json(`/api/company/approvals/${ap2}/approve`, {})).state, "approved");
+  assert.equal(mail.find(m => m.kind === "approvalOk")?.to, "dilnoza@test.uz");
+  const reg1 = await (await own.get("/kompaniya?b=shartnomalar")).text();
+  assert.match(reg1, /class="tag ap-approved"/);
+  const page = await (await own.get("/kompaniya?b=kelishuv&kimdan=hammasi")).text();
+  assert.match(page, /To‘lov muddati 10 kun bo‘lsin/); assert.match(page, /yozuvni o‘zgartirdi/); assert.match(page, /Jarima bandiga qarang/);
+  assert.ok(!/\sstyle=/.test(page));
+  // Eslatma (12 soatda bir marta) va bekor qilish: faqat tashabbuskor yoki egasi
+  r = await own.json("/api/company/records", { kind: "doc", title: "Ichki tartib qoidalari", category: "boshqa" });
+  const doc = r.id;
+  r = await own.json(`/api/company/records/${doc}/approval`, { a1: kam.id }); const ap3 = r.id;
+  assert.equal((await bob.c.json(`/api/company/approvals/${ap3}/cancel`, {})).status, 403);
+  mail.length = 0;
+  assert.equal((await own.json(`/api/company/approvals/${ap3}/remind`, {})).status, 200);
+  assert.equal(mail.filter(m => m.kind === "approval").length, 1);
+  assert.equal((await own.json(`/api/company/approvals/${ap3}/remind`, {})).status, 429);
+  assert.equal((await own.json(`/api/company/approvals/${ap3}/cancel`, {})).status, 200);
+  assert.equal((await kam.c.json(`/api/company/approvals/${ap3}/approve`, {})).status, 409);
+  // Muddat kiritilgan bo‘lmagan turdagi yozuv (muddat) kelishuvga yuborilmaydi
+  r = await own.json("/api/company/records", { kind: "deadline", title: "Soliq hisoboti", due_date: iso(10), category: "boshqa" });
+  assert.equal((await own.json(`/api/company/records/${r.id}/approval`, { a1: bob.id })).status, 404);
+  // Obuna tugadi — qaror berib bo‘lmaydi (402); yozuv o‘chirilsa — kelishuvlar ham
+  r = await own.json(`/api/company/records/${doc}/approval`, { a1: kam.id }); const ap4 = r.id;
+  await db.q("update subscriptions set status = 'expired', ends_at = now() - interval '1 day' where org_id = $1", [org]);
+  assert.equal((await kam.c.json(`/api/company/approvals/${ap4}/approve`, {})).status, 402);
+  await db.q("update subscriptions set status = 'trial', ends_at = now() + interval '5 days' where org_id = $1", [org]);
+  assert.equal((await own.json(`/api/company/records/${doc}/delete`, {})).status, 200);
+  assert.equal((await db.one("select count(*)::int n from approvals where record_id = $1", [doc])).n, 0);
+  // Tarix bo‘limida kelishuv amallari ko‘rinadi
+  assert.match(await (await own.get("/kompaniya?b=tarix")).text(), /kelishishga yubordi/);
+});

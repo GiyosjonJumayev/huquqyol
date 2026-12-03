@@ -22,6 +22,7 @@ import { loginPage, registerPage, linkPage, accountPage, adminPage, applyPage, f
 import { counterparties, activity, importRecords, SECTION, healthChecks } from "./company.js";
 import { companyCtx, dashboard, listRecords, getRecord, createRecord, updateRecord, actRecord, saveRequisites, fillTemplate, letterhead, toCsv, toIcs, allActive, KINDS, todayISO } from "./company.js";
 import { companyPage, sectionOf } from "./companyPages.js";
+import { actApproval, approvalsOf, approvalStates, APPROVABLE } from "./approvals.js";
 import { reviewsOf, recentReviews } from "./reviews.js";
 import { proStatus, myProfile, saveProfile, saveAreas, savePhoto, sendPhoto, getCabinet, putCabinet, lawyerStats } from "./lawyer.js";
 import { getPractice, practiceCounts, customActs } from "./practice.js";
@@ -249,6 +250,7 @@ const cLimit = rateLimit({ max: 120, name:"company" });
 app.post("/api/company/records", needDb, cLimit, wrap(createRecord));
 app.post("/api/company/records/:id", needDb, cLimit, wrap(updateRecord));
 app.post("/api/company/records/:id/:act", needDb, cLimit, wrap(actRecord));
+app.post("/api/company/approvals/:id/:act", needDb, cLimit, wrap(actApproval));
 app.post("/api/company/requisites", needDb, cLimit, wrap(saveRequisites));
 app.post("/api/company/doc/:fmt", needDb, rateLimit({ max: 30, name:"cdoc" }), wrap(async (req, res) => {
   const fmt = req.params.fmt;
@@ -432,6 +434,15 @@ app.get("/kompaniya", (req, res, next) => dbEnabled() ? next() : res.status(503)
   const dash = await dashboard(ctx.org.id);
   const nav = Object.fromEntries(KINDS.map(k => [SECTION[k], { n: dash.by[k].active, alert: dash.by[k].overdue + dash.by[k].soon }]));
   const data = { dash, nav, health: healthChecks(dash, ctx.org, ctx.members.length) };
+  // Kelishish: mendan kutilayotganlar soni (menyu va panel), yozuvlar holati (reestr)
+  data.myTurn = (await approvalsOf(ctx.org.id, a.user.id, "menga")).length;
+  nav.kelishuv = { n: data.myTurn, alert: data.myTurn };
+  if (b === "kelishuv"){
+    const view = ["menga", "men", "hammasi"].includes(a.query.kimdan) ? a.query.kimdan : data.myTurn ? "menga" : "hammasi";
+    data.view = view; data.approvals = await approvalsOf(ctx.org.id, a.user.id, view);
+    if (a.query.yuborish){ const r = await getRecord(ctx.org.id, a.query.yuborish); data.sendRec = r && APPROVABLE.includes(r.kind) && r.status === "active" ? r : null; }
+  }
+  if (K && APPROVABLE.includes(K)) data.apState = await approvalStates(ctx.org.id);
   if (K){
     data.rows = await listRecords(ctx.org.id, K, { holat: a.query.holat, qidir: a.query.q, muddat: a.query.muddat, assignee: a.query.meniki === "1" ? a.user.id : null });
     if (a.query.id){ const r = await getRecord(ctx.org.id, a.query.id); data.record = r?.kind === K ? r : null; }

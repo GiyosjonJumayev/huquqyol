@@ -230,7 +230,34 @@ const MIGRATIONS = [
      verify_note text, verified_at timestamptz,
      created_at timestamptz not null default now(),
      unique (consultation_id, user_id, doc_sha));
-   create index signatures_c on signatures(consultation_id);`
+   create index signatures_c on signatures(consultation_id);`,
+  // v4.7: kompaniya ichida shartnoma va hujjatlarni kelishish (navbat bilan yoki bir vaqtda)
+  `create table approvals(
+     id bigserial primary key,
+     org_id bigint not null references organizations(id) on delete cascade,
+     record_id bigint references org_records(id) on delete cascade,
+     requested_by bigint references users(id) on delete set null,
+     title text not null,
+     mode text not null default 'seq' check (mode in ('seq','all')),
+     status text not null default 'pending' check (status in ('pending','approved','rejected','cancelled')),
+     note text, due_date date, snap_hash text not null,
+     created_at timestamptz not null default now(), decided_at timestamptz, reminded_at timestamptz);
+   create unique index approvals_one_pending on approvals(record_id) where status = 'pending';
+   create index approvals_org on approvals(org_id, created_at desc);
+   create table approval_steps(
+     id bigserial primary key,
+     approval_id bigint not null references approvals(id) on delete cascade,
+     user_id bigint references users(id) on delete set null,
+     pos int not null,
+     decision text not null default 'pending' check (decision in ('pending','approved','rejected')),
+     comment text, decided_at timestamptz);
+   create index approval_steps_a on approval_steps(approval_id, pos);
+   create table approval_events(
+     id bigserial primary key,
+     approval_id bigint not null references approvals(id) on delete cascade,
+     user_id bigint references users(id) on delete set null,
+     action text not null, comment text, at timestamptz not null default now());
+   create index approval_events_a on approval_events(approval_id, at);`
 ];
 
 let pool = null;
