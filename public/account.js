@@ -380,3 +380,13 @@ if (chatList){
   };
   setTimeout(poll, 15000);
 }
+
+// E-IMZO: imzolash oynasi faqat kerakli sahifada yuklanadi (public/esign.js)
+if (document.querySelector("[data-esign]")) import("/esign.js").catch(() => {});
+// Imzoni kod bo‘yicha tekshirish (/imzo): forma sahifaga o‘tadi (CSP form-action 'none' — yuborish JavaScript orqali)
+for (const f of document.querySelectorAll("form[data-goto]")) f.addEventListener("submit", e => {
+  e.preventDefault();
+  const v = f.elements.code.value.toUpperCase().replace(/[^A-Z0-9]/g, "");
+  if (v) location.assign(f.dataset.goto + encodeURIComponent(v));
+  else f.elements.code.focus();
+});

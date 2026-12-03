@@ -5,6 +5,7 @@ import { TX_TTL } from "./billing.js";
 import { sendMail, mailEnabled } from "./mail.js";
 import { fmtDate } from "../public/i18n.js";
 import { digestRows, groupDigest, todayISO } from "./company.js";
+import { reverifyPending } from "./esign.js";
 
 export async function runJobs(now = Date.now()){
   if (!dbEnabled()) return null;
@@ -33,6 +34,8 @@ export async function runJobs(now = Date.now()){
     // «Ish xonasi» xabarlari ham yopilgan ishlarda 90 kundan keyin o‘chiriladi
     r.messages = await n(`delete from consultation_messages m using consultations c where c.id = m.consultation_id
       and c.status in ('completed','declined','cancelled') and c.updated_at < now() - interval '90 days'`);
+    // E-IMZO imzolari ish paketi bilan birga yo‘qoladi
+    r.signatures = await n("delete from signatures s using consultations c where c.id = s.consultation_id and c.case_data is null");
     await run("delete from audit_log where at < now() - interval '3 years'");
     // Kompaniya: kunlik eslatma (ertalab 8 dan keyin, tashkilotga kuniga bir marta) — faqat sarlavha, kontragent va sana
     r.digest = 0;
@@ -48,6 +51,7 @@ export async function runJobs(now = Date.now()){
     const list = m.items.slice(0, 20).map(x => `${x.due_date.split("-").reverse().join(".")} — ${x.title}${x.party ? ` (${x.party})` : ""}`).join("; ") + (m.items.length > 20 ? " …" : "");
     await sendMail(m.to, "digest", { vars: { org: m.org, n: m.items.length, list }, link: `https://${process.env.PUBLIC_HOST}/kompaniya` });
   }
+  if (out) out.reverified = await reverifyPending().catch(() => 0);
   for (const x of remind) await sendMail(x.email, "renew", { vars: { date: fmtDate(new Date(x.ends_at), "uz") }, link: `https://${process.env.PUBLIC_HOST}/tariflar` });
   return out;
 }

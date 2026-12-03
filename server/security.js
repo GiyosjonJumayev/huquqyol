@@ -12,7 +12,8 @@ const CSP = [
   "style-src-attr 'none'",              // dinamik kenglik CSSOM orqali beriladi, inline style yo‘q
   "img-src 'self' data:",
   "font-src 'self'",
-  "connect-src 'self'",
+  // E-IMZO: foydalanuvchi kompyuteridagi imzo dasturi (faqat shu ikki manzil; boshqa tashqi ulanish yo‘q)
+  "connect-src 'self' wss://127.0.0.1:64443 ws://127.0.0.1:64646",
   "manifest-src 'self'",
   "worker-src 'self'",
   "media-src 'none'",

@@ -3,6 +3,8 @@
 // TEST_DATABASE_URL bo‘lmasa — o‘tkazib yuboriladi. Bazani tozalaydi: fayllar ketma-ket ishga tushirilsin (--test-concurrency=1).
 import { test, before, after } from "node:test";
 import assert from "node:assert/strict";
+import { createServer } from "node:http";
+import { fakePkcs7 } from "./helpers/der.js";
 
 const URL = process.env.TEST_DATABASE_URL;
 const opts = { skip: !URL && "TEST_DATABASE_URL berilmagan" };
@@ -357,4 +359,73 @@ test("Hisob egasi o‘chirilsa — kompaniya yozuvlari va rekvizitlar ham o‘ch
   assert.equal((await c.json("/api/account/delete", { password: PW })).status, 200);
   assert.equal((await db.one("select count(*)::int n from org_records where org_id = $1", [org])).n, 0);
   assert.deepEqual((await db.one("select req from organizations where id = $1", [org])).req, {});
+});
+
+test("E-IMZO: faqat shu ishning hozirgi hujjati imzolanadi, muddati o‘tgan kalit rad etiladi, ochiq tekshirish kodi, E-IMZO-SERVER, qaytarib olinganda o‘chadi", opts, async () => {
+  const lw = client(); await reg(lw, { name: "Imzo Yurist", email: "imzo.y@test.uz", role: "lawyer" });
+  const lid = Number((await db.one("select id from lawyer_profiles where name = 'Imzo Yurist'")).id);
+  const cit = client(); await reg(cit, { name: "Imzo Fuqaro", email: "imzo.f@test.uz" });
+  const cid = Number((await db.one("select id from users where email = 'imzo.f@test.uz'")).id);
+  const caseData = { scenario: "ish_haqi", recipient: "employer", lang: "uz", form: { fio: "Imzo Fuqaro" }, evidence: [] };
+  const con = Number((await db.one("insert into consultations(lawyer_id, citizen_id, message, status, scenario, case_data, case_at) values ($1, $2, '—', 'requested', 'ish_haqi', $3, now()) returning id", [lid, cid, caseData])).id);
+  const url = `/api/esign/case/${con}`;
+  // Imzolanadigan matn: ish raqami, hujjat turi, mazmun izi
+  const prep = await (await cit.get(url)).json();
+  const text = Buffer.from(prep.data64, "base64").toString("utf8");
+  assert.match(text, new RegExp(`^HuquqYo‘l — E-IMZO
+Ish №${con} · ish_haqi/employer
+SHA-256: ${prep.sha}$`));
+  assert.deepEqual(prep.signatures, []);
+  // Begona — 404, mehmon — 401
+  const other = client(); await reg(other, { name: "Begona Imzo", email: "begona.i@test.uz" });
+  assert.equal((await other.get(url)).status, 404);
+  assert.equal((await other.json(url, { pkcs7: fakePkcs7({ content: text }) })).status, 404);
+  assert.equal((await client().get(url)).status, 401);
+  // Buzuq, boshqa matn, muddati o‘tgan kalit
+  assert.equal((await cit.json(url, { pkcs7: "bu imzo emas" })).field, "pkcs7");
+  let r = await cit.json(url, { pkcs7: fakePkcs7({ content: text.replace(prep.sha, "0".repeat(64)) }) });
+  assert.equal(r.status, 400); assert.match(r.error, /boshqa hujjat|o‘zgargan/);
+  r = await cit.json(url, { pkcs7: fakePkcs7({ content: text, notAfter: new Date(Date.now() - 86400e3) }) });
+  assert.equal(r.status, 400); assert.match(r.error, /muddati/);
+  // To‘g‘ri imzo: E-IMZO-SERVER ulanmagan → «qabul qilingan» (tekshirilmagan); kod; shaxsiy raqamlar yashirin
+  r = await cit.json(url, { pkcs7: fakePkcs7({ content: text, cn: "IMZO FUQARO", pinfl: "41234567890123", tin: "512345678" }) });
+  assert.equal(r.status, 201); assert.equal(r.signature.status, "unverified"); assert.equal(r.signature.pinfl, "••••••••••0123");
+  const code = r.signature.code; assert.match(code, /^[A-Z2-9]{4}(-[A-Z2-9]{4}){3}$/);
+  // Qayta imzolash — yangi yozuv emas, kod o‘zgarmaydi
+  r = await cit.json(url, { pkcs7: fakePkcs7({ content: text, cn: "IMZO FUQARO", pinfl: "41234567890123" }) });
+  assert.equal(r.signature.code, code);
+  assert.equal((await db.one("select count(*)::int n from signatures where consultation_id = $1", [con])).n, 1);
+  assert.doesNotMatch((await db.one("select pinfl from signatures where code = $1", [code])).pinfl, /4123456789/);
+  // Yurist: E-IMZO-SERVER tasdiqlaydi → «tasdiqlangan»; rad etsa — saqlanmaydi
+  let reply = { status: 1, pkcs7Info: { signers: [{ verified: true, certificateVerified: true }] } };
+  const srv = createServer((q, s) => { q.resume(); q.on("end", () => { s.setHeader("Content-Type", "application/json"); s.end(JSON.stringify(reply)); }); });
+  await new Promise(x => srv.listen(0, "127.0.0.1", x));
+  process.env.EIMZO_SERVER_URL = `http://127.0.0.1:${srv.address().port}`;
+  try {
+    reply = { status: -10, message: "bad" };
+    assert.equal((await lw.json(url, { pkcs7: fakePkcs7({ content: text, cn: "IMZO YURIST" }) })).status, 400);
+    reply = { status: 1, pkcs7Info: { signers: [{ verified: true, certificateVerified: true }] } };
+    r = await lw.json(url, { pkcs7: fakePkcs7({ content: text, cn: "IMZO YURIST", org: "Imzo Advokatlik byurosi" }) });
+    assert.equal(r.status, 201); assert.equal(r.signature.status, "valid");
+  } finally { delete process.env.EIMZO_SERVER_URL; srv.close(); }
+  // Ish sahifasi: ikkala imzo, tugma, sozlama JSON; hujjat oxirida imzo bloki (PDF)
+  const page = await (await cit.get(`/hisob/ish/${con}`)).text();
+  assert.match(page, /IMZO FUQARO/); assert.match(page, /IMZO YURIST/); assert.match(page, new RegExp(`/imzo/${code}`));
+  assert.match(page, /data-esign/); assert.match(page, /id="esign-cfg"/); assert.match(page, /Qayta imzolash/);
+  assert.ok(!/\sstyle=/.test(page) && !/<script(?![^>]*\b(?:src=|type="application\/json"))/.test(page));
+  assert.equal((await cit.get(`/hisob/ish/${con}/pdf`)).status, 200);
+  // Ochiq tekshirish: mehmon ham ko‘radi; to‘liq JShShIR yo‘q; kichik harf / bo‘shliq — yo‘naltirish; noma’lum kod
+  const guest = client();
+  const v = await guest.get(`/imzo/${code}`); assert.equal(v.status, 200);
+  const vh = await v.text();
+  assert.match(vh, /IMZO FUQARO/); assert.match(vh, /0123/); assert.doesNotMatch(vh, /41234567890123/); assert.match(vh, /hozirgi nusxasiga mos/);
+  assert.equal(v.headers.get("x-robots-tag"), "noindex");
+  const low = await guest.get(`/imzo/${code.toLowerCase().replace(/-/g, "")}`);
+  assert.equal(low.status, 301); assert.equal(low.headers.get("location"), `/imzo/${code}`);
+  assert.match(await (await guest.get("/imzo/AAAA-BBBB-CCCC-DDDD")).text(), /Bunday kod topilmadi/);
+  assert.equal((await guest.get("/imzo")).status, 200);
+  // Fuqaro ma’lumotni qaytarib oldi — imzolar ham o‘chdi
+  assert.equal((await cit.json(`/api/consultations/${con}/withdraw`)).status, 200);
+  assert.equal((await db.one("select count(*)::int n from signatures where consultation_id = $1", [con])).n, 0);
+  assert.match(await (await guest.get(`/imzo/${code}`)).text(), /Bunday kod topilmadi/);
 });

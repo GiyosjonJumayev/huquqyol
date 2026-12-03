@@ -19,7 +19,9 @@ export const PAGES = [
   { path: "/tariflar",         roles: ALL },
   { path: "/statistika",       roles: ALL },
   { path: "/maxfiylik",        roles: ALL },
-  { path: "/oferta",           roles: ALL },          // ommaviy oferta, to‘lov va qaytarish shartlari
+  { path: "/oferta",           roles: ALL },
+  { path: "/imzo",             roles: ALL },          // E-IMZO imzosini kod bo‘yicha tekshirish
+  { path: "/imzo/:code",       roles: ALL },          // ommaviy oferta, to‘lov va qaytarish shartlari
   { path: "/parol-unutdim",    roles: ALL },
   { path: "/parol-tiklash",    roles: ALL },          // xatdagi bir martalik havola
   { path: "/tasdiqlash",       roles: ALL },
@@ -70,7 +72,9 @@ export const API = [
   { method: "POST", path: "/api/subscriptions",          roles: ["citizen", "lawyer", "org"] },
   { method: "POST", path: "/api/consultations",          roles: ["citizen", "lawyer", "org"] },
   { method: "POST", path: "/api/consultations/:id/:act", roles: ["citizen", "lawyer", "org"] },   // egasi — handler ichida tekshiriladi
-  { method: "GET",  path: "/api/consultations/:id/messages", roles: ["citizen", "lawyer", "org"] }, // «Ish xonasi»: faqat ikki ishtirokchi (handler ichida)   // egasi — handler ichida tekshiriladi
+  { method: "GET",  path: "/api/consultations/:id/messages", roles: ["citizen", "lawyer", "org"] }, // «Ish xonasi»: faqat ikki ishtirokchi (handler ichida)
+  { method: "GET",  path: "/api/esign/case/:id",         roles: ["citizen", "lawyer", "org"] },   // E-IMZO: imzolanadigan matn — faqat ikki ishtirokchi
+  { method: "POST", path: "/api/esign/case/:id",         roles: ["citizen", "lawyer", "org"] },
   { method: "POST", path: "/api/lawyers/apply",          roles: ["citizen"] },
   { method: "POST", path: "/api/lawyer/profile",         roles: ["lawyer"] },
   { method: "POST", path: "/api/lawyer/photo",           roles: ["lawyer"] },

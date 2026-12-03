@@ -216,7 +216,21 @@ const MIGRATIONS = [
      stage text, body text not null,
      created_at timestamptz not null default now(), read_at timestamptz);
    create index consultation_messages_c on consultation_messages(consultation_id, id);
-   alter table consultations add column if not exists msg_notified_at timestamptz;`
+   alter table consultations add column if not exists msg_notified_at timestamptz;`,
+  // v4.6: E-IMZO imzolari (ish arizasi). pkcs7 — imzoning o‘zi (dalil); ish paketi o‘chirilganda imzolar ham o‘chiriladi
+  `create table signatures(
+     id bigserial primary key,
+     code text not null unique,
+     consultation_id bigint not null references consultations(id) on delete cascade,
+     user_id bigint references users(id) on delete set null,
+     doc_sha text not null, pkcs7 text not null,
+     cn text not null, org text, title text, tin text, pinfl text, cert_serial text,
+     valid_to timestamptz, signed_at timestamptz,
+     status text not null default 'unverified' check (status in ('unverified','valid','invalid')),
+     verify_note text, verified_at timestamptz,
+     created_at timestamptz not null default now(),
+     unique (consultation_id, user_id, doc_sha));
+   create index signatures_c on signatures(consultation_id);`
 ];
 
 let pool = null;

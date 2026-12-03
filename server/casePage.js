@@ -27,6 +27,33 @@ const T = {
   dl: ["Yuklab olish:", "Скачать:"], open: ["Ochish", "Открыть"],
   withdraw: ["Ma’lumotni yuristdan qaytarib olish", "Отозвать данные у юриста"],
   withdrawNote: ["Qaytarib olinsa, yurist bu ishning reja va ariza ma’lumotlarini boshqa ko‘ra olmaydi. So‘rovingiz o‘zi qoladi.", "После отзыва юрист больше не увидит план и данные заявления. Сам запрос останется."],
+  // E-IMZO
+  esign: ["Elektron imzo (E-IMZO)", "Электронная подпись (E-IMZO)"],
+  esignLead: ["Arizani o‘z elektron raqamli imzo (ERI) kalitingiz bilan imzolang. Kompyuteringizda E-IMZO dasturi o‘rnatilgan va ishga tushgan bo‘lishi kerak.", "Подпишите заявление своим ключом ЭЦП. На компьютере должна быть установлена и запущена программа E-IMZO."],
+  esignBtn: ["E-IMZO bilan imzolash", "Подписать через E-IMZO"], esignAgain: ["Qayta imzolash", "Подписать заново"],
+  esignNone: ["Hali hech kim imzolamagan.", "Подписей пока нет."],
+  sg_valid: ["Tasdiqlangan", "Подтверждена"], sg_unverified: ["Qabul qilingan", "Принята"], sg_invalid: ["Tasdiqlanmagan", "Не подтверждена"],
+  sgOffNote: ["«Qabul qilingan» — imzo shu hujjatga qo‘yilgan va kalit muddati amalda. Imzoning rasmiy kriptografik tekshiruvi E-IMZO serveri ulanganda bajariladi.", "«Принята» — подпись относится к этому документу, ключ действует. Официальная криптографическая проверка выполняется при подключённом сервере E-IMZO."],
+  sgCode: ["Tekshirish kodi", "Код проверки"], sgYou: ["siz", "вы"], sgAt: ["Imzolangan", "Подписано"],
+  dlgTitle: ["E-IMZO bilan imzolash", "Подписание через E-IMZO"], dlgClose: ["Yopish", "Закрыть"], dlgCancel: ["Bekor qilish", "Отмена"],
+  dlgWhat: ["Nimani imzolaysiz: ish raqami, hujjat turi va ariza mazmunining SHA-256 izi. Ariza matni E-IMZO dasturiga yuborilmaydi.", "Что вы подписываете: номер дела, тип документа и SHA-256 отпечаток содержания. Текст заявления в программу E-IMZO не передаётся."],
+  dlgCheck: ["E-IMZO dasturi qidirilmoqda…", "Ищем программу E-IMZO…"],
+  dlgNoApp: ["E-IMZO dasturi topilmadi. Uni o‘rnating va ishga tushiring, so‘ng «Qayta urinish» tugmasini bosing.", "Программа E-IMZO не найдена. Установите и запустите её, затем нажмите «Повторить»."],
+  dlgOld: ["E-IMZO dasturi eski ({v}). Yangi versiyasini o‘rnating.", "Программа E-IMZO устарела ({v}). Установите новую версию."],
+  dlgGet: ["E-IMZO’ni yuklab olish (rasmiy sayt)", "Скачать E-IMZO (официальный сайт)"], dlgRetry: ["Qayta urinish", "Повторить"],
+  dlgPick: ["Kalitni tanlang", "Выберите ключ"], dlgNoKeys: ["Kompyuterda ERI kaliti topilmadi. Kalit faylini (.pfx) E-IMZO ko‘rsatgan papkaga qo‘ying yoki ID-kartani ulang.", "Ключи ЭЦП не найдены. Поместите файл ключа (.pfx) в папку E-IMZO или подключите ID-карту."],
+  dlgExpired: ["muddati tugagan", "срок истёк"], dlgUntil: ["{d} gacha", "до {d}"],
+  dlgSign: ["Imzolash", "Подписать"], dlgSigning: ["Imzolanmoqda. E-IMZO oynasida kalit parolini kiriting…", "Подписываем. Введите пароль ключа в окне E-IMZO…"],
+  dlgSaving: ["Imzo tekshirilmoqda…", "Проверяем подпись…"], dlgDone: ["Imzo qo‘yildi. Tekshirish kodi: {c}", "Подпись поставлена. Код проверки: {c}"],
+  dlgFail: ["Imzolab bo‘lmadi: {r}", "Не удалось подписать: {r}"],
+  vTitle: ["Elektron imzoni tekshirish", "Проверка электронной подписи"],
+  vLead: ["Hujjatdagi tekshirish kodini kiriting. Kod imzolangan PDF yoki Word faylining oxirida yozilgan.", "Введите код проверки. Он указан в конце подписанного PDF или Word."],
+  vCode: ["Tekshirish kodi", "Код проверки"], vGo: ["Tekshirish", "Проверить"],
+  vNone: ["Bunday kod topilmadi. Kod to‘g‘ri yozilganini tekshiring — yoki ish ma’lumotlari o‘chirilgan.", "Код не найден. Проверьте написание — или данные дела удалены."],
+  vDoc: ["Hujjat", "Документ"], vSigner: ["Imzochi", "Подписант"], vIds: ["STIR / JShShIR", "ИНН / ПИНФЛ"], vValidTo: ["Kalit amal qilish muddati", "Срок действия ключа"],
+  vSha: ["Hujjat izi (SHA-256)", "Отпечаток документа (SHA-256)"], vCurrent: ["Imzo hujjatning hozirgi nusxasiga mos.", "Подпись соответствует текущей версии документа."],
+  vChanged: ["Diqqat: imzodan keyin hujjat o‘zgargan yoki ma’lumot o‘chirilgan — bu imzo hozirgi nusxaga tegishli emas.", "Внимание: после подписи документ изменён или данные удалены — подпись не относится к текущей версии."],
+  vPrivacy: ["Bu sahifa hujjat matnini ko‘rsatmaydi. Shaxsiy raqamlarning faqat oxirgi 4 belgisi ko‘rinadi.", "Страница не показывает текст документа. Видны только последние 4 цифры личных номеров."],
   back: ["← Hisobim", "← Мой аккаунт"], contacts: ["Aloqa", "Контакты"],
   privacy: ["Bu sahifani faqat siz va tanlangan yurist ko‘radi. Ma’lumot rad etilgan yoki bekor qilingan so‘rovlarda avtomatik o‘chiriladi, yopilgan ishlarda 90 kundan keyin o‘chiriladi.", "Эту страницу видите только вы и выбранный юрист. Данные автоматически удаляются при отклонённых или отменённых запросах, а по закрытым делам — через 90 дней."],
   sources: ["Manba", "Источник"],
@@ -78,7 +105,36 @@ function room(t, lang, c, messages, me){
     ${form}<script type="application/json" id="chat-cfg">${cfg}</script></section>`;
 }
 
-export function casePage({ lang, cssHref, fs, user, accHref, c, messages = [] }){
+const fmtWhen = d => d ? new Intl.DateTimeFormat("en-GB", { day: "2-digit", month: "2-digit", year: "numeric", hour: "2-digit", minute: "2-digit", hourCycle: "h23", timeZone: process.env.TZ || "Asia/Tashkent" }).format(new Date(d)).replace(/\//g, ".") : "—";
+
+/** E-IMZO bloki: hujjatga qo‘yilgan imzolar va imzolash tugmasi (oyna — public/esign.js). */
+function esignBox(t, lang, c, sigs){
+  const open = !["declined", "cancelled"].includes(c.status), mine = sigs.some(s => s.mine);
+  const cy = x => lang === "cyr" ? toCyrillic(String(x ?? "")) : String(x ?? "");
+  const list = sigs.length ? `<ul class="sigs">${sigs.map(s => `<li class="sig st-${esc(s.status)}">
+      <span class="tag ${s.status === "valid" ? "ok" : s.status === "invalid" ? "alert" : ""}">${esc(t("sg_" + s.status))}</span>
+      <b>${esc(s.cn)}</b>${s.mine ? ` <span class="small muted">(${esc(t("sgYou"))})</span>` : ""}${s.org ? `<br><span class="small muted">${esc([s.title, s.org].filter(Boolean).join(", "))}</span>` : ""}
+      <br><span class="small">${esc(t("sgAt"))}: ${esc(fmtWhen(s.signedAt || s.at))} · ${esc(t("sgCode"))}: <a href="/imzo/${esc(s.code)}"><code>${esc(s.code)}</code></a></span></li>`).join("")}</ul>`
+    : `<p class="small muted">${esc(t("esignNone"))}</p>`;
+  const cfg = JSON.stringify({ url: `/api/esign/case/${c.id}`, keys: (process.env.EIMZO_KEYS || "").split(",").map(x => x.trim().split(":")).filter(p => p.length === 2 && p[0] && p[1]).flat(),
+    tx: Object.fromEntries(["dlgCheck", "dlgNoApp", "dlgOld", "dlgPick", "dlgNoKeys", "dlgExpired", "dlgUntil", "dlgSigning", "dlgSaving", "dlgDone", "dlgFail"].map(k => [k, t(k, { d: "{d}", v: "{v}", c: "{c}", r: "{r}" })])) }).replace(/</g, "\\u003c");
+  return `<section class="card esign" id="imzo" aria-labelledby="sgH"><h2 class="sec2" id="sgH">✍️ ${esc(t("esign"))}</h2>
+    <p class="small">${esc(t("esignLead"))}</p>${list}
+    ${sigs.some(s => s.status === "unverified") ? `<p class="small muted">${esc(t("sgOffNote"))}</p>` : ""}
+    ${open ? `<p class="rowbtn"><button class="btn ${mine ? "ghost" : "primary"}" type="button" data-esign aria-haspopup="dialog" aria-controls="esignDlg">${esc(t(mine ? "esignAgain" : "esignBtn"))}</button></p>` : ""}
+    <dialog class="dlg esigndlg" id="esignDlg" aria-labelledby="esDlgH">
+      <h2 id="esDlgH">${esc(t("dlgTitle"))}</h2>
+      <p class="small">${esc(t("dlgWhat"))}</p>
+      <p class="esstate" data-es-state role="status" aria-live="polite"></p>
+      <fieldset class="eskeys" data-es-keys hidden><legend>${esc(t("dlgPick"))}</legend><div data-es-list></div></fieldset>
+      <p class="esget" data-es-get hidden><a href="https://e-imzo.uz" target="_blank" rel="noopener noreferrer">${esc(t("dlgGet"))} ↗</a></p>
+      <p class="rowbtn"><button class="btn primary" type="button" data-es-go hidden>${esc(t("dlgSign"))}</button>
+        <button class="btn ghost" type="button" data-es-retry hidden>${esc(t("dlgRetry"))}</button>
+        <button class="btn ghost" type="button" data-es-close>${esc(t("dlgClose"))}</button></p>
+    </dialog><script type="application/json" id="esign-cfg">${cfg}</script></section>`;
+}
+
+export function casePage({ lang, cssHref, fs, user, accHref, c, messages = [], signatures = [] }){
   const t = L(lang), base = lang === "ru" ? "ru" : "uz", kb = kbFor(base), cy = x => lang === "cyr" ? toCyrillic(String(x ?? "")) : String(x ?? "");
   const sc = c.scenario && kb.SCENARIO_BY_ID[c.scenario];
   const title = sc ? cy(sc.title) : `№ ${c.id}`;
@@ -124,8 +180,34 @@ export function casePage({ lang, cssHref, fs, user, accHref, c, messages = [] })
     <div class="casepage">${head}
       ${room(t, lang, c, messages, user)}
       <div class="casegrid">${deadline}${doc}</div>
+      ${esignBox(t, lang, c, signatures)}
       ${steps}${laws}${ev}${fields}
       ${withdraw}
       <p class="small muted">${esc(t("privacy"))}</p>
     </div>` });
+}
+
+/** /imzo va /imzo/:code — E-IMZO imzosini kod bo‘yicha ochiq tekshirish (server/esign.js lookupCode). */
+export function verifyPage({ lang, cssHref, fs, user, accHref, code = "", r = null }){
+  const t = L(lang), base = lang === "ru" ? "ru" : "uz", kb = kbFor(base), cy = x => lang === "cyr" ? toCyrillic(String(x ?? "")) : String(x ?? "");
+  let res = "";
+  if (code && !r) res = `<p class="note warn" role="alert">${esc(t("vNone"))}</p>`;
+  else if (r){
+    const sc = r.scenario && kb.SCENARIO_BY_ID[r.scenario], rec = sc?.docs.find(x => x.id === r.recipient);
+    const row = (k, v) => v ? `<div><dt>${esc(t(k))}</dt><dd>${v}</dd></div>` : "";
+    res = `<section class="card vres st-${esc(r.status)}" aria-labelledby="vrH"><h2 class="sec2" id="vrH"><span class="tag ${r.status === "valid" ? "ok" : r.status === "invalid" ? "alert" : ""}">${esc(t("sg_" + r.status))}</span> <code>${esc(r.code)}</code></h2>
+      <dl class="casefields">${row("vDoc", sc ? esc(cy(sc.title)) + (rec ? ` — ${esc(cy(rec.label))}` : "") : "")}
+        ${row("vSigner", `<b>${esc(r.cn)}</b>${r.org || r.title ? `<br><span class="small muted">${esc([r.title, r.org].filter(Boolean).join(", "))}</span>` : ""}`)}
+        ${row("vIds", [r.tin, r.pinfl].filter(Boolean).map(esc).join(" · "))}
+        ${row("sgAt", esc(fmtWhen(r.signedAt || r.at)))}${row("vValidTo", esc(fmtWhen(r.validTo)))}
+        ${row("vSha", `<code class="wrapcode">${esc(r.sha)}</code>`)}</dl>
+      <p class="note ${r.current ? "" : "warn"}" role="note">${esc(t(r.current ? "vCurrent" : "vChanged"))}</p>
+      ${r.status === "unverified" ? `<p class="small muted">${esc(t("sgOffNote"))}</p>` : ""}</section>`;
+  }
+  return page({ lang, cssHref, fs, user, accHref, path: code ? `/imzo/${encodeURIComponent(code)}` : "/imzo", title: t("vTitle"), desc: t("vLead"), body: `
+    <div class="casepage verify"><h1>${esc(t("vTitle"))}</h1><p class="lead">${esc(t("vLead"))}</p>
+      <form class="card vform" data-goto="/imzo/" novalidate><div class="field"><label for="vcode">${esc(t("vCode"))}</label>
+        <input id="vcode" name="code" autocomplete="off" spellcheck="false" maxlength="24" placeholder="XXXX-XXXX-XXXX-XXXX" value="${esc(code)}" required></div>
+        <p class="rowbtn"><button class="btn primary" type="submit">${esc(t("vGo"))}</button></p></form>
+      ${res}<p class="small muted">${esc(t("vPrivacy"))}</p></div>` });
 }

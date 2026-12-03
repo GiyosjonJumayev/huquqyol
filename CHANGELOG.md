@@ -1,5 +1,16 @@
 # O‘zgarishlar tarixi
 
+## 4.6.0 — 2026-12-03 · E-IMZO bilan imzolash
+- **Arizani E-IMZO bilan imzolash** (ish sahifasi, «Elektron imzo» bloki): fuqaro ham, yurist ham kompyuteridagi E-IMZO dasturi orqali
+  o‘z ERI kalitini tanlaydi (muddati o‘tgan kalitlar o‘chirilgan ko‘rinadi), parolni E-IMZO o‘z oynasida so‘raydi. Tashqi skript yo‘q —
+  E-IMZO bilan to‘g‘ridan-to‘g‘ri ishlaydi; CSP faqat ikki mahalliy manzilga ruxsat beradi.
+- Imzolanadigan matn — ish raqami, hujjat turi va ariza mazmunining SHA-256 izi (ariza matni E-IMZO’ga yuborilmaydi).
+  Server imzo aynan shu hujjatning hozirgi nusxasiga qo‘yilganini va kalit muddatini tekshiradi; `EIMZO_SERVER_URL` berilsa — E-IMZO-SERVER
+  orqali rasmiy tekshiruv («Tasdiqlangan»), aks holda halol «Qabul qilingan» holati.
+- **Tekshirish kodi** va ochiq sahifa `/imzo/KOD`: imzochi, tashkilot, vaqt, kalit muddati, hujjat izi; STIR/JShShIR ning faqat oxirgi 4 belgisi.
+  Kod imzolangan PDF/Word faylining oxiriga yoziladi.
+- Ish ma’lumotlari o‘chirilganda imzolar ham o‘chiriladi. Sozlash: `docs/ESIGN.md`. Maxfiylik siyosati yangilandi.
+
 ## 4.5.0 — 2026-12-03 · «Ish xonasi»: yurist va fuqaro uchun yopiq yozishma
 - **Ish xonasi** (`/hisob/ish/:id`): har bir yuristga yuborilgan so‘rov uchun yopiq kanal — xabarlarni faqat fuqaro va tanlangan yurist ko‘radi.
   Ish holati ko‘rsatkichi (So‘rov → Narx taklifi → Kelishuv → Bajarildi), yurist **ish bosqichini** belgilaydi (hujjat tayyor, topshirildi,

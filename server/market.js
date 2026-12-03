@@ -137,6 +137,7 @@ export async function actConsultation(req, res){
       const c = await one("select citizen_id from consultations where id = $1", [id]);
       throw c && Number(c.citizen_id) === req.user.id ? err("badState", 409) : err(c ? "forbidden" : "notFound", c ? 403 : 404);
     }
+    await q("delete from signatures where consultation_id = $1", [id]);
     await audit(q, { userId: req.user.id, action: "case.withdraw", target: `consultation:${id}`, ip: req.ip });
     return res.json({ ok: true });
   }
@@ -161,6 +162,7 @@ export async function actConsultation(req, res){
         await run("update payments set status = 'cancelled' where consultation_id = $1 and status = 'pending'", [id]);
         // Kelishuv bo‘lmadi — fuqaroning ish ma’lumotlari yuristda qolmaydi
         await run("update consultations set case_data = null, case_withdrawn_at = coalesce(case_withdrawn_at, now()) where id = $1 and case_data is not null", [id]);
+        await run("delete from signatures where consultation_id = $1", [id]);
       }
     }
   });

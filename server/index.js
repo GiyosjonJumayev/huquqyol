@@ -15,7 +15,7 @@ import { attachUser, register, login, logout, changePassword, requestLink, useLi
 import { clean } from "./validate.js";
 import { accessMiddleware, HOME, navFor, roleOf } from "./access.js";
 import { approvedLawyers, recordView, applyToDb, requestConsultation, actConsultation, consultationsFor, adminAct, adminStats, photoQueue, platformStats, caseFor } from "./market.js";
-import { casePage } from "./casePage.js";
+import { casePage, verifyPage } from "./casePage.js";
 import { audit } from "./billing.js";
 import { regionOfForm, REGIONS } from "./regions.js";
 import { loginPage, registerPage, linkPage, accountPage, adminPage, applyPage, forbiddenPage } from "./accountPages.js";
@@ -40,6 +40,7 @@ import { securityHeaders, requireJson, rateLimit, sameOrigin, httpsRedirect } fr
 import { vAnalyze, vPlan, vDocument } from "./validate.js";
 import { cyrillicModel } from "../public/translit.js";
 import { messagesOf, markRead, getMessages } from "./portal.js";
+import { prepareCase, signCase, signaturesFor, lookupCode, normCode } from "./esign.js";
 import { vFeeDoc, feeModel } from "./feeDocs.js";
 import { domainCardsHTML, examplesHTML, siteNav, siteFooter, a11yDialogHTML } from "../public/shared.js";
 import { makeT, LANGS, HTML_LANG } from "../public/i18n.js";
@@ -105,6 +106,8 @@ app.post("/api/team/cabinet", apiLimit, rateLimit({ max: 120, name:"tcab" }), sa
 // Kompaniya: Excel (CSV) importi — 1000 qatorgacha (kattaroq tana)
 // Yurist: dalolatnoma va to‘lov hisobi (qatorlar ko‘p bo‘lishi mumkin — 256 KB tana; hech narsa saqlanmaydi)
 app.post("/api/lawyer/act/:fmt", apiLimit, rateLimit({ max: 30, name:"feedoc" }), sameOrigin, requireJson, express.json({ limit: "256kb", strict: true }), ...langUser, wrapEarly(feeDoc));
+// E-IMZO imzosi: PKCS#7 (base64) sertifikatlar zanjiri bilan 32 KB dan oshishi mumkin
+app.post("/api/esign/case/:id", apiLimit, rateLimit({ max: 20, name:"esign" }), sameOrigin, requireJson, express.json({ limit: "128kb", strict: true }), ...langUser, wrapEarly(signCase));
 app.post("/api/company/import", apiLimit, rateLimit({ max: 20, name:"cimport" }), sameOrigin, requireJson, express.json({ limit: "1mb", strict: true }), ...langUser, wrapEarly(importRecords));
 app.use("/api", apiLimit, sameOrigin, requireJson, express.json({ limit: "32kb", strict: true }));
 app.use((req, res, next) => { req.lang = resolveLang(req); next(); });
@@ -232,6 +235,7 @@ app.post("/api/team/invite/:ref/cancel", needDb, wrap(cancelInvite));
 app.post("/api/team/accept", needDb, wrap(acceptInvite));
 app.post("/api/team/members/:id/remove", needDb, wrap(removeMember));
 app.get("/api/team/cabinet", needDb, wrap(getTeamCabinet));
+app.get("/api/esign/case/:id", needDb, wrap(prepareCase));
 // «Ish xonasi»: yangi xabarlar (faqat ikki ishtirokchi — handler ichida)
 app.get("/api/consultations/:id/messages", needDb, wrap(getMessages));
 // Obuna va kelishuvlar
@@ -377,7 +381,7 @@ app.get("/hisob/ish/:id", (req, res, next) => dbEnabled() ? next() : res.status(
   if (c.side === "lawyer" && c.case_data) await audit(q, { userId: a.user.id, action: "case.view", target: `consultation:${c.id}`, ip: a.req.ip });
   const messages = await messagesOf(c.id, a.user.id);
   if (messages.some(m => !m.mine && !m.read)) await markRead(c.id, a.user.id);
-  return casePage({ ...a, c, messages });
+  return casePage({ ...a, c, messages, signatures: await signaturesFor(c, a.user.id) });
 }));
 app.get("/hisob/ish/:id/:fmt", (req, res, next) => (async () => {
   const fmt = req.params.fmt;
@@ -385,6 +389,14 @@ app.get("/hisob/ish/:id/:fmt", (req, res, next) => (async () => {
   const c = await caseFor(req.user, req.params.id);
   if (!c?.case_data) return next();
   const d = c.case_data, m = documentModel({ ...d, lang: base(d.lang) }), model = d.lang === "cyr" ? cyrillicModel(m) : m;
+  // E-IMZO imzolari hujjat oxirida: imzochi, vaqt va tekshirish kodi (/imzo/KOD)
+  const sigs = await signaturesFor(c, req.user.id), ru = d.lang === "ru";
+  if (sigs.length){
+    const site = (process.env.PUBLIC_HOST ? `https://${process.env.PUBLIC_HOST}` : `${req.protocol}://${req.get("host")}`);
+    const when = x => new Intl.DateTimeFormat("en-GB", { day: "2-digit", month: "2-digit", year: "numeric", hour: "2-digit", minute: "2-digit", hourCycle: "h23", timeZone: process.env.TZ || "Asia/Tashkent" }).format(new Date(x)).replace(/\//g, ".");
+    const lbl = d.lang === "cyr" ? "Электрон рақамли имзолар (E-IMZO)" : ru ? "Электронные цифровые подписи (E-IMZO)" : "Elektron raqamli imzolar (E-IMZO)";
+    model.blocks.push({ t: "lbl", text: lbl }, { t: "list", items: sigs.map(s => [{ v: `${s.cn}${s.org ? `, ${s.org}` : ""} — ${when(s.signedAt || s.at)}; ${ru ? "проверка" : d.lang === "cyr" ? "текшириш" : "tekshirish"}: ${site}/imzo/${s.code}` }]) });
+  }
   const buf = fmt === "docx" ? await toDocx(model) : await toPdf(model);
   if (c.side === "lawyer") await audit(q, { userId: req.user.id, action: "case.download", target: `consultation:${c.id}`, data: { fmt }, ip: req.ip });
   res.set({
@@ -392,6 +404,13 @@ app.get("/hisob/ish/:id/:fmt", (req, res, next) => (async () => {
     "Content-Disposition": `attachment; filename="${safeName(`HuquqYol-ish-${c.id}-${model.scenario}.${fmt}`)}"`, "Cache-Control": "private, no-store"
   }).send(buf);
 })().catch(next));
+app.get("/imzo", bizPage(a => verifyPage({ ...a })));
+app.get("/imzo/:code", (req, res, next) => dbEnabled() ? next() : res.status(503).type("text").send("DB"), bizPage(async a => {
+  const raw = String(a.req.params.code || ""), code = normCode(raw);
+  if (code !== raw) { a.res.redirect(301, code ? `/imzo/${encodeURIComponent(code)}` : "/imzo"); return REDIRECTED; }
+  a.res.set("X-Robots-Tag", "noindex");
+  return verifyPage({ ...a, code, r: await lookupCode(code) });
+}));
 app.get("/yuristlar/:id", bizPage(async args => {
   const reviews = dbEnabled() && /^y\d+$/.test(args.id) ? await reviewsOf(Number(args.id.slice(1))) : [];
   const h = lawyerPage({ ...args, reviews }); if (h) recordView(args.id, args.query.soha); return h;

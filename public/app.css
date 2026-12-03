@@ -1777,7 +1777,8 @@ fieldset.seg legend{font-weight:600;font-size:calc(13.5px * var(--fs));margin-ri
 .ftable td.acts{white-space:nowrap}
 a.stattile{color:var(--ink);text-decoration:none}
 a.stattile:hover{border-color:var(--accent)}
-.tag.ok{background:var(--accent-soft);color:var(--accent-ink)}
+.tag.ok{background:var(--accent-soft);color:var(--accent)}
+.tag.alert{background:var(--danger-bg);color:var(--stamp)}
 .kabstats{grid-template-columns:repeat(auto-fit,minmax(150px,1fr))}
 
 /* ---------- Ish xonasi (v4.5) ---------- */
@@ -1812,3 +1813,24 @@ a.stattile:hover{border-color:var(--accent)}
 .msgs > li.cmsg{display:block}
 .cmsg .mread{font-weight:600}
 .ctrack li.done .dot{background:var(--accent);color:var(--on-sem)}
+
+/* E-IMZO (v4.6): ish sahifasidagi imzolar, imzolash oynasi, /imzo tekshirish sahifasi */
+.esign .sigs{list-style:none;margin:12px 0;padding:0;display:grid;gap:10px}
+.esign .sig{padding:12px 14px;border:1px solid var(--line);border-radius:14px;background:var(--bg)}
+.esign .sig.st-valid{border-color:var(--accent)}
+.esign .sig code,.vres code{font-size:calc(13px * var(--fs));letter-spacing:.04em}
+.esigndlg{width:min(560px,calc(100vw - 32px))}
+.esigndlg .esstate{min-height:1.4em;margin:8px 0 12px;color:var(--ink)}
+.esigndlg .esstate.err{color:var(--stamp)}
+.esigndlg .esstate.ok{color:var(--accent);font-weight:600}
+.eskeys{border:0;margin:0 0 12px;padding:0;display:grid;gap:8px;max-height:min(50vh,360px);overflow-y:auto}
+.eskeys legend{font-weight:600;margin-bottom:6px}
+.eskey{display:flex;gap:10px;align-items:flex-start;padding:10px 12px;border:1px solid var(--line);border-radius:12px;cursor:pointer}
+.eskey:has(input:checked){border-color:var(--accent);background:var(--accent-soft)}
+.eskey input{margin-top:4px;accent-color:var(--accent)}
+.eskey small{color:var(--muted)}
+.eskey.off{opacity:.6;cursor:not-allowed}
+.vform{max-width:520px}
+.vform input{font-family:ui-monospace,Consolas,monospace;letter-spacing:.06em;text-transform:uppercase}
+.vres h2 .tag{vertical-align:middle}
+.wrapcode{word-break:break-all}
