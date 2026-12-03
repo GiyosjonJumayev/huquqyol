@@ -18,7 +18,8 @@ const uid = () => Math.random().toString(36).slice(2, 10);
 const dt = s => s ? fmtDate(new Date(s + "T00:00:00"), RU ? "ru" : "uz") : "";
 const showDate = s => LANG === "cyr" ? toCyr(dt(s)) : dt(s);
 
-const EMPTY = () => ({ v:1, plan:"pro", since: iso(), clients:[], cases:[], letterhead:{ on:false, lines:["", "", "", ""] }, templates:[], org:{ name:"", docs:[] }, profile:{}, areas:[], saved:[] });
+const EMPTY = () => ({ v:1, plan:"pro", since: iso(), clients:[], cases:[], letterhead:{ on:false, lines:["", "", "", ""] }, templates:[], org:{ name:"", docs:[] }, profile:{}, areas:[], saved:[],
+  fees:[], payments:[], billing:{ rate:0, currency:"UZS", next:1 }, timer:null });
 // Boshqa hisobning shu brauzerda qolgan nusxasi hech qachon ishlatilmaydi
 function load(){ try { const d = JSON.parse(localStorage.getItem(KEY)); return d && (!d.uid || d.uid === UID) ? { ...EMPTY(), ...d, uid: UID } : { ...EMPTY(), uid: UID }; } catch { return { ...EMPTY(), uid: UID }; } }
 let S = load();
@@ -39,6 +40,8 @@ function merge3(base, mine, theirs){
   };
   const b = base || {};
   return { ...theirs, ...mine, clients: list(b.clients, mine.clients, theirs.clients), cases: list(b.cases, mine.cases, theirs.cases), templates: list(b.templates, mine.templates, theirs.templates),
+    fees: list(b.fees, mine.fees, theirs.fees), payments: list(b.payments, mine.payments, theirs.payments),
+    billing: { ...(theirs.billing || {}), ...(mine.billing || {}), next: Math.max(mine.billing?.next || 1, theirs.billing?.next || 1) },
     org: { name: mine.org?.name || theirs.org?.name || "", docs: list(b.org?.docs, mine.org?.docs, theirs.org?.docs) } };
 }
 async function getServer(){
@@ -86,7 +89,7 @@ const EXTRA_AREAS = [["jinoyat", "Jinoyat ishlari", "Уголовные дела
   ["shartnoma", "Shartnomalar", "Договоры"], ["meros", "Meros", "Наследство"], ["yer", "Yer va ko‘chmas mulk", "Земля и недвижимость"]];
 
 const TABS = [
-  ["umumiy", "Umumiy", "Обзор"], ["yonalish", "Yo‘nalishim", "Моё направление"], ["mijozlar", "Mijozlar", "Клиенты"], ["ishlar", "Ishlar", "Дела"], ["kalendar", "Kalendar", "Календарь"],
+  ["umumiy", "Umumiy", "Обзор"], ["yonalish", "Yo‘nalishim", "Моё направление"], ["mijozlar", "Mijozlar", "Клиенты"], ["ishlar", "Ishlar", "Дела"], ["kalendar", "Kalendar", "Календарь"], ["hisob", "Vaqt va hisob", "Время и счета"],
   ["blanka", "Blanka", "Бланк"], ["shablonlar", "Shablonlar", "Шаблоны"], ["tashkilot", "Tashkilot hujjatlari", "Документы организации"], ["profil", "Katalog profili", "Профиль в каталоге"]
 ];
 const STAGES = [["prep", "Tayyorgarlik", "Подготовка"], ["pre", "Sudgacha", "Досудебная стадия"], ["court", "Sudda", "В суде"], ["exec", "Ijroda", "Исполнение"], ["closed", "Yopilgan", "Закрыто"]];
@@ -126,6 +129,50 @@ async function customDoc(title, text, fmt, extra = {}){
   if (!r.ok){ let m = L("Nimadir ishlamadi. Qayta urinib ko‘ring.", "Что-то пошло не так. Попробуйте ещё раз."); try { m = (await r.json()).error || m; } catch {} throw new Error(m); }
   download(await r.blob(), `${(title || "hujjat").replace(/[^\p{L}\p{N}]+/gu, "-").slice(0, 60)}.${fmt}`);
 }
+// ---------- Vaqt va hisob-kitob ----------
+const CURS = [["UZS", "so‘m", "сум"], ["USD", "USD", "USD"], ["EUR", "EUR", "EUR"], ["RUB", "RUB", "RUB"]];
+const BL = () => ({ rate: 0, currency: "UZS", next: 1, ...(S.billing || {}) });
+const num = v => { const n = Number(String(v ?? "").replace(/\s/g, "").replace(",", ".")); return Number.isFinite(n) && n >= 0 ? n : 0; };
+const r2 = n => Math.round(n * 100) / 100;
+const grp = n => String(Math.round(n)).replace(/\B(?=(\d{3})+(?!\d))/g, " ");
+const money = n => { const c = BL().currency; return `${grp(n)} ${c === "UZS" ? L("so‘m", "сум") : c}`; };
+const hrs = n => String(r2(n)).replace(".", ",");
+function caseMoney(id){
+  const f = (S.fees || []).filter(x => x.caseId === id), p = (S.payments || []).filter(x => x.caseId === id);
+  const billed = r2(f.reduce((s, x) => s + num(x.amount), 0)), paid = r2(p.reduce((s, x) => s + num(x.amount), 0));
+  return { fees: f, hours: r2(f.reduce((s, x) => s + num(x.hours), 0)), billed, paid, debt: Math.max(0, r2(billed - paid)) };
+}
+function feeTotals(){
+  const m = iso().slice(0, 7), f = S.fees || [], p = S.payments || [];
+  const month = f.filter(x => (x.date || "").startsWith(m));
+  const debt = r2(S.cases.reduce((s, c) => s + caseMoney(c.id).debt, 0));
+  return { mAmount: r2(month.reduce((s, x) => s + num(x.amount), 0)), mHours: r2(month.reduce((s, x) => s + num(x.hours), 0)),
+    mPaid: r2(p.filter(x => (x.date || "").startsWith(m)).reduce((s, x) => s + num(x.amount), 0)), debt };
+}
+const caseTitle = id => S.cases.find(c => c.id === id)?.title || L("(o‘chirilgan ish)", "(удалённое дело)");
+const elapsed = t => { const s = Math.max(0, Math.floor((Date.now() - t.start) / 1000)), z = n => String(n).padStart(2, "0"); return `${z(Math.floor(s / 3600))}:${z(Math.floor(s / 60) % 60)}:${z(s % 60)}`; };
+async function feeDoc(caseId, kind, fmt){
+  const c = S.cases.find(x => x.id === caseId), m = caseMoney(caseId), client = clientName(c?.clientId);
+  if (!c) return;
+  if (!client) throw new Error(L("Avval ishga mijoz biriktiring («Ishlar» → yangi ish yoki mijoz).", "Сначала привяжите клиента к делу (раздел «Дела»)."));
+  if (!m.fees.length) throw new Error(L("Bu ish bo‘yicha xizmat yozuvi yo‘q.", "По этому делу нет записей об услугах."));
+  const b = BL(), number = String(b.next);
+  const r = await fetch(`/api/lawyer/act/${fmt}`, { method:"POST", headers:{ "Content-Type":"application/json" }, credentials:"same-origin",
+    body: JSON.stringify({ kind, number, date: iso(), from: letterhead()[0] || "", client, caseTitle: c.title + (c.number ? ` (№ ${c.number})` : ""), currency: b.currency, lang: LANG,
+      paid: m.paid, letterhead: letterhead(), rows: [...m.fees].sort((x, y) => (x.date || "").localeCompare(y.date || "")).slice(-120).map(f => ({ date: f.date, desc: f.desc, hours: f.hours === "" || f.hours == null ? null : num(f.hours), amount: num(f.amount) })) }) });
+  if (!r.ok){ let m2 = L("Nimadir ishlamadi. Qayta urinib ko‘ring.", "Что-то пошло не так. Попробуйте ещё раз."); try { m2 = (await r.json()).error || m2; } catch {} throw new Error(m2); }
+  download(await r.blob(), `${kind === "act" ? L("dalolatnoma", "akt") : L("hisob", "schet")}-${number}.${fmt}`);
+  S.billing = { ...b, next: b.next + 1 }; save();
+}
+function feeCsv(){
+  const cell = v => { let s = String(v ?? ""); if (/^[=+\-@\t\r]/.test(s)) s = "'" + s; return /[",;\r\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s; };
+  const rows = [["date", "case", "client", "type", "description", "hours", "amount", "currency"].join(","),
+    ...(S.fees || []).map(f => { const c = S.cases.find(x => x.id === f.caseId); return [f.date, c?.title, clientName(c?.clientId), "fee", f.desc, f.hours ?? "", num(f.amount), BL().currency].map(cell).join(","); }),
+    ...(S.payments || []).map(p => { const c = S.cases.find(x => x.id === p.caseId); return [p.date, c?.title, clientName(c?.clientId), "payment", p.note, "", num(p.amount), BL().currency].map(cell).join(","); })];
+  download(new Blob(["\uFEFF" + rows.join("\r\n")], { type:"text/csv" }), `huquqyol-hisob-${iso()}.csv`);
+}
+let timerTick = null;
+
 const field = (id, label, input, hint = "") => `<div class="field"><label for="${id}">${esc(label)}</label>${input}${hint ? `<span class="hint">${esc(hint)}</span>` : ""}</div>`;
 const inp = (id, v = "", attrs = "") => `<input id="${id}" value="${esc(v)}" ${attrs}>`;
 const empty = t => `<p class="empty">${esc(t)}</p>`;
@@ -140,7 +187,8 @@ const VIEWS = {
         <div class="stattile"><div class="stv">${S.clients.length}</div><div class="stl">${esc(L("Mijozlar", "Клиенты"))}</div></div>
         <div class="stattile"><div class="stv">${S.cases.filter(c => c.stage !== "closed").length}</div><div class="stl">${esc(L("Faol ishlar", "Активные дела"))}</div></div>
         <div class="stattile${week ? " warnt" : ""}"><div class="stv">${week}</div><div class="stl">${esc(L("7 kun ichidagi muddatlar", "Сроки в ближайшие 7 дней"))}</div></div>
-        <div class="stattile${over ? " badt" : ""}"><div class="stv">${over}</div><div class="stl">${esc(L("O‘tib ketgan muddatlar", "Просроченные сроки"))}</div></div></div>
+        <div class="stattile${over ? " badt" : ""}"><div class="stv">${over}</div><div class="stl">${esc(L("O‘tib ketgan muddatlar", "Просроченные сроки"))}</div></div>
+        <a class="stattile" href="#hisob"><div class="stv">${esc(money(feeTotals().debt))}</div><div class="stl">${esc(L("Mijozlar qarzi", "Долг клиентов"))}</div></a></div>
       <p class="rowbtn"><a class="btn ghost" href="/hisob/tolovlar">${esc(L("Obuna va to‘lovlar", "Подписка и оплата"))}</a>${"team" in root.dataset ? `<a class="btn ghost" href="/jamoa">${esc(L("Jamoa a’zolari", "Участники команды"))}</a>` : ""}</p>
       <h2 class="sec">${esc(L("Zaxira nusxa", "Резервная копия"))}</h2>
       <p>${esc(L("Ma’lumotlar hisobingizda va shu brauzerda saqlanadi. Yo‘qotmaslik uchun vaqti-vaqti bilan faylga ham saqlab qo‘ying.", "Данные хранятся в вашем аккаунте и в этом браузере. Для надёжности иногда сохраняйте их и в файл."))}</p>
@@ -200,6 +248,60 @@ const VIEWS = {
         return `<li class="${n < 0 ? "over" : n <= 7 ? "soon" : ""}"><span class="kd">${esc(showDate(d.date))}</span><span><b>${esc(d.note || "")}</b><br><span class="muted">${esc(d.case.title)}${d.case.clientId ? " · " + esc(clientName(d.case.clientId)) : ""}</span></span><span class="kb">${esc(badge)}</span></li>`; }).join("")}</ul>`).join("")
         : empty(L("Muddat yo‘q. «Ishlar» bo‘limida ishga muddat qo‘shing.", "Сроков нет. Добавьте срок к делу в разделе «Дела»."))}`;
   },
+  hisob(){
+    const t = feeTotals(), b = BL(), cases = S.cases.filter(c => c.stage !== "closed" || caseMoney(c.id).debt);
+    const caseOpt = (cur = "") => `<option value="">—</option>${cases.map(c => `<option value="${c.id}"${c.id === cur ? " selected" : ""}>${esc(c.title)}${c.clientId ? ` · ${esc(clientName(c.clientId))}` : ""}</option>`).join("")}`;
+    if (!S.cases.length) return empty(L("Avval «Ishlar» bo‘limida ish qo‘shing — keyin unga sarflangan vaqt va to‘lovlarni yozasiz.", "Сначала добавьте дело в разделе «Дела» — затем записывайте по нему время и оплаты."));
+    const tm = S.timer;
+    const timer = tm ? `<section class="card ktimer on" aria-labelledby="tmH"><h2 id="tmH">⏱ ${esc(caseTitle(tm.caseId))}</h2>
+        <p class="ktime" id="timerOut" aria-live="off">${elapsed(tm)}</p>${tm.desc ? `<p class="muted">${esc(tm.desc)}</p>` : ""}
+        <p class="rowbtn"><button class="btn primary" type="button" data-act="timerStop">${esc(L("To‘xtatish va yozish", "Остановить и записать"))}</button>
+        <button class="linkbtn" type="button" data-act="timerCancel">${esc(L("Bekor qilish", "Отменить"))}</button></p></section>`
+      : `<form class="card kform ktimer" data-form="timer"><h2>⏱ ${esc(L("Taymer", "Таймер"))}</h2><p class="small muted">${esc(L("Ish ustida ishlay boshlaganda yoqing — to‘xtatganda vaqt (6 daqiqalik aniqlikda) stavka bo‘yicha yoziladi. Sahifani yopsangiz ham taymer to‘xtamaydi.", "Включите, когда начинаете работу — при остановке время (с точностью 6 минут) запишется по ставке. Таймер не останавливается, даже если закрыть страницу."))}</p>
+        <div class="grid2">${field("tm_case", L("Ish", "Дело"), `<select id="tm_case" required>${caseOpt()}</select>`)}${field("tm_desc", L("Nima qilinyapti", "Что делаете"), inp("tm_desc", "", 'maxlength="300" autocomplete="off"'))}</div>
+        <button class="btn primary" type="submit">${esc(L("Boshlash", "Старт"))}</button></form>`;
+    const rows = S.cases.map(c => ({ c, m: caseMoney(c.id) })).filter(x => x.m.fees.length || x.m.paid);
+    const table = rows.length ? `<div class="tscroll" tabindex="0"><table class="ctable ftable"><caption class="sr">${esc(L("Ishlar bo‘yicha hisob-kitob", "Расчёты по делам"))}</caption><thead><tr>
+        <th scope="col">${esc(L("Ish", "Дело"))}</th><th scope="col" class="numc">${esc(L("Soat", "Часы"))}</th><th scope="col" class="numc">${esc(L("Hisoblangan", "Начислено"))}</th>
+        <th scope="col" class="numc">${esc(L("To‘langan", "Оплачено"))}</th><th scope="col" class="numc">${esc(L("Qarz", "Долг"))}</th><th scope="col">${esc(L("Hujjatlar", "Документы"))}</th></tr></thead>
+      <tbody>${rows.map(({ c, m }) => `<tr><td><b>${esc(c.title)}</b>${c.clientId ? `<br><span class="small muted">${esc(clientName(c.clientId))}</span>` : ""}</td>
+        <td class="numc">${hrs(m.hours)}</td><td class="numc">${esc(money(m.billed))}</td><td class="numc">${esc(money(m.paid))}</td>
+        <td class="numc">${m.debt ? `<b class="due late">${esc(money(m.debt))}</b>` : "—"}</td>
+        <td class="acts"><span class="small">${esc(L("Dalolatnoma", "Акт"))}:</span> <button class="linkbtn" type="button" data-act="feeDoc" data-id="${c.id}" data-kind="act" data-fmt="docx">Word</button> <button class="linkbtn" type="button" data-act="feeDoc" data-id="${c.id}" data-kind="act" data-fmt="pdf">PDF</button><br>
+          <span class="small">${esc(L("Hisob", "Счёт"))}:</span> <button class="linkbtn" type="button" data-act="feeDoc" data-id="${c.id}" data-kind="invoice" data-fmt="docx">Word</button> <button class="linkbtn" type="button" data-act="feeDoc" data-id="${c.id}" data-kind="invoice" data-fmt="pdf">PDF</button></td></tr>`).join("")}</tbody></table></div>`
+      : empty(L("Hali yozuv yo‘q. Taymerni yoqing yoki xizmatni qo‘lda kiriting.", "Записей пока нет. Включите таймер или внесите услугу вручную."));
+    const log = [...(S.fees || []).map(x => ({ ...x, t: "fee" })), ...(S.payments || []).map(x => ({ ...x, t: "pay" }))].sort((a, b2) => (b2.date || "").localeCompare(a.date || "")).slice(0, 40);
+    return `<div class="kabstats">
+        <div class="stattile"><div class="stv">${esc(money(t.mAmount))}</div><div class="stl">${esc(L("Shu oy hisoblandi", "Начислено за месяц"))}</div></div>
+        <div class="stattile"><div class="stv">${hrs(t.mHours)}</div><div class="stl">${esc(L("Shu oy soat", "Часов за месяц"))}</div></div>
+        <div class="stattile"><div class="stv">${esc(money(t.mPaid))}</div><div class="stl">${esc(L("Shu oy olindi", "Получено за месяц"))}</div></div>
+        <div class="stattile${t.debt ? " warnt" : ""}"><div class="stv">${esc(money(t.debt))}</div><div class="stl">${esc(L("Mijozlar qarzi", "Долг клиентов"))}</div></div></div>
+      ${timer}
+      <div class="grid2 kfees">
+      <form class="card kform" data-form="fee"><h2>${esc(L("Xizmat yozish", "Записать услугу"))}</h2>
+        ${field("f_case", L("Ish", "Дело"), `<select id="f_case" required>${caseOpt()}</select>`)}
+        ${field("f_desc", L("Nima qilindi", "Что сделано"), inp("f_desc", "", 'required maxlength="300" autocomplete="off"'), L("Masalan: da’vo arizasini tayyorlash", "Например: подготовка искового заявления"))}
+        <div class="grid2 tight">${field("f_date", L("Sana", "Дата"), inp("f_date", iso(), 'type="date" required'))}${field("f_hours", L("Soat", "Часы"), inp("f_hours", "", 'inputmode="decimal" maxlength="6" placeholder="1,5"'))}</div>
+        ${field("f_amount", L("Summa", "Сумма"), inp("f_amount", "", 'inputmode="decimal" maxlength="16"'), b.rate ? L(`Bo‘sh qoldirsangiz: soat × ${grp(b.rate)}`, `Если пусто: часы × ${grp(b.rate)}`) : L("Qat’iy narx yoki soatlik stavkani pastda kiriting", "Фиксированная цена или укажите ставку ниже"))}
+        <button class="btn primary" type="submit">${esc(L("Yozish", "Записать"))}</button></form>
+      <form class="card kform" data-form="pay"><h2>${esc(L("To‘lov olindi", "Получена оплата"))}</h2>
+        ${field("p_case", L("Ish", "Дело"), `<select id="p_case" required>${caseOpt()}</select>`)}
+        <div class="grid2 tight">${field("p_date", L("Sana", "Дата"), inp("p_date", iso(), 'type="date" required'))}${field("p_amount", L("Summa", "Сумма"), inp("p_amount", "", 'inputmode="decimal" maxlength="16" required'))}</div>
+        ${field("p_note", L("Izoh", "Примечание"), inp("p_note", "", 'maxlength="200" autocomplete="off"'), L("Masalan: naqd, bank o‘tkazmasi, Click", "Например: наличные, перевод, Click"))}
+        <button class="btn primary" type="submit">${esc(L("Yozish", "Записать"))}</button></form></div>
+      <h2 class="sec">${esc(L("Ishlar bo‘yicha", "По делам"))}</h2>
+      <p class="small muted">${esc(L("Dalolatnoma va hisob ish bo‘yicha barcha xizmatlar bilan, blankangizda chiqadi. Raqam avtomatik oshadi. Matnni imzolashdan oldin tekshiring.", "Акт и счёт выходят на вашем бланке со всеми услугами по делу. Номер растёт автоматически. Проверьте текст перед подписанием."))}</p>
+      ${table}
+      <details class="card addbox"><summary><b>${esc(L("Stavka va valyuta", "Ставка и валюта"))}</b></summary>
+        <form class="kform" data-form="rate"><div class="grid2 tight">${field("b_rate", L("Soatlik stavka", "Ставка в час"), inp("b_rate", b.rate || "", 'inputmode="decimal" maxlength="14"'))}
+          ${field("b_cur", L("Valyuta", "Валюта"), `<select id="b_cur">${opt(CURS, b.currency)}</select>`)}${field("b_next", L("Keyingi hujjat raqami", "Номер следующего документа"), inp("b_next", b.next, 'type="number" min="1" max="999999"'))}</div>
+          <button class="btn primary" type="submit">${esc(L("Saqlash", "Сохранить"))}</button></form></details>
+      <h2 class="sec">${esc(L("Oxirgi yozuvlar", "Последние записи"))}</h2>
+      ${log.length ? `<ul class="klist">${log.map(x => `<li><div><span class="tag${x.t === "pay" ? " ok" : ""}">${esc(x.t === "pay" ? L("to‘lov", "оплата") : L("xizmat", "услуга"))}</span> <b>${esc(showDate(x.date))}</b> · ${esc(caseTitle(x.caseId))}<br>
+          <span class="muted">${esc(x.t === "pay" ? x.note || "" : x.desc || "")}${x.hours ? ` · ${hrs(num(x.hours))} ${esc(L("soat", "ч"))}` : ""}</span></div>
+        <div class="rowbtn"><b>${x.t === "pay" ? "+" : ""}${esc(money(num(x.amount)))}</b><button class="linkbtn" type="button" data-act="${x.t === "pay" ? "payDel" : "feeDel"}" data-id="${x.id}">${esc(L("O‘chirish", "Удалить"))}</button></div></li>`).join("")}</ul>
+        <p><button class="btn ghost" type="button" data-act="feeCsv">${esc(L("Excel (CSV) ga yuklash", "Выгрузить в Excel (CSV)"))}</button></p>` : ""}`;
+  },
   blanka(){
     const lh = S.letterhead, ph = [L("Advokatlik byurosi yoki F.I.Sh.", "Адвокатское бюро или ФИО"), L("Manzil", "Адрес"), L("Telefon, e-pochta", "Телефон, эл. почта"), L("Litsenziya raqami, STIR", "Номер лицензии, ИНН")];
     return `<form class="card kform" data-form="letterhead"><h2>${esc(L("O‘z blankangiz", "Ваш бланк"))}</h2>
@@ -257,6 +359,10 @@ const VIEWS = {
 let editing = "", orgFilter = {};
 const AFTER = {
   yonalish: () => practice.after(),
+  hisob(){
+    clearInterval(timerTick);
+    if (S.timer) timerTick = setInterval(() => { const o = document.getElementById("timerOut"); if (!o || !S.timer){ clearInterval(timerTick); return; } o.textContent = elapsed(S.timer); }, 1000);
+  },
   tashkilot(){
     const f = () => { orgFilter = { q: document.getElementById("o_q").value, type: document.getElementById("o_type").value }; const pos = document.getElementById("o_q").selectionStart; go("tashkilot"); const q = document.getElementById("o_q"); q.focus(); q.setSelectionRange(pos, pos); };
     document.getElementById("o_q").addEventListener("input", f);
@@ -279,6 +385,22 @@ panel.addEventListener("submit", async e => {
     S.cases.unshift(c); say(L("Ish qo‘shildi", "Дело добавлено"));
   }
   else if (f === "dl"){ const c = S.cases.find(x => x.id === e.target.dataset.case), d = e.target.date.value; if (!c || !d) return; c.deadlines.push({ id: uid(), date: d, note: e.target.note.value.trim(), done: false }); c.deadlines.sort((a, b) => a.date.localeCompare(b.date)); }
+  else if (f === "fee"){
+    const caseId = val("f_case"), h = val("f_hours") ? num(val("f_hours")) : null, b = BL();
+    let amount = val("f_amount") ? num(val("f_amount")) : h != null && b.rate ? r2(h * b.rate) : null;
+    if (!caseId || !val("f_desc")){ say(L("Ish va xizmatni kiriting", "Укажите дело и услугу")); return; }
+    if (amount == null){ say(L("Summani yoki soatlik stavkani kiriting", "Укажите сумму или ставку в час")); document.getElementById("f_amount").focus(); return; }
+    (S.fees ||= []).push({ id: uid(), caseId, date: val("f_date") || iso(), desc: val("f_desc"), hours: h, amount });
+    say(L("Xizmat yozildi", "Услуга записана"));
+  }
+  else if (f === "pay"){
+    const caseId = val("p_case"), amount = num(val("p_amount"));
+    if (!caseId || !amount){ say(L("Ish va summani kiriting", "Укажите дело и сумму")); return; }
+    (S.payments ||= []).push({ id: uid(), caseId, date: val("p_date") || iso(), amount, note: val("p_note") });
+    say(L("To‘lov yozildi", "Оплата записана"));
+  }
+  else if (f === "rate"){ S.billing = { ...BL(), rate: num(val("b_rate")), currency: CURS.some(c => c[0] === val("b_cur")) ? val("b_cur") : "UZS", next: Math.max(1, Math.floor(num(val("b_next"))) || 1) }; say(L("Saqlandi", "Сохранено")); }
+  else if (f === "timer"){ if (!val("tm_case")) return; S.timer = { caseId: val("tm_case"), desc: val("tm_desc"), start: Date.now() }; say(L("Taymer yoqildi", "Таймер запущен")); }
   else if (f === "letterhead"){ S.letterhead = { on: document.getElementById("lh_on").checked, lines: [0, 1, 2, 3].map(i => val(`lh_${i}`)) }; say(L("Blanka saqlandi", "Бланк сохранён")); }
   else if (f === "tpl"){ saveTpl(); say(L("Shablon saqlandi", "Шаблон сохранён")); }
   else if (f === "org"){
@@ -323,6 +445,20 @@ panel.addEventListener("click", async e => {
     return;
   }
   else if (a === "delDoc") del(S.org.docs, L("Hujjat o‘chirildi", "Документ удалён"));
+  else if (a === "feeDel") del(S.fees, L("Yozuv o‘chirildi", "Запись удалена"));
+  else if (a === "payDel") del(S.payments, L("To‘lov o‘chirildi", "Оплата удалена"));
+  else if (a === "timerCancel"){ S.timer = null; say(L("Taymer bekor qilindi", "Таймер отменён")); }
+  else if (a === "timerStop"){
+    const t = S.timer; if (!t) return;
+    const h = Math.max(0.1, Math.ceil((Date.now() - t.start) / 360000) / 10), b = BL();
+    (S.fees ||= []).push({ id: uid(), caseId: t.caseId, date: iso(), desc: t.desc || L("Ish ustida ishlash", "Работа по делу"), hours: h, amount: r2(h * (b.rate || 0)) });
+    S.timer = null; say(L(`${hrs(h)} soat yozildi`, `Записано ${hrs(h)} ч`) + (b.rate ? "" : L(" — stavka kiritilmagan, summani tahrirlang", " — ставка не указана, поправьте сумму")));
+  }
+  else if (a === "feeDoc"){
+    try { b.disabled = true; await feeDoc(id, b.dataset.kind, b.dataset.fmt); say(L("Hujjat tayyor", "Документ готов")); } catch (x){ say(x.message); alert(x.message); } finally { b.disabled = false; }
+    return;
+  }
+  else if (a === "feeCsv"){ feeCsv(); return; }
   else if (a === "toTpl"){ const d = S.org.docs.find(x => x.id === id); if (d){ const t = { id: uid(), title: d.title, text: d.text }; S.templates.unshift(t); editing = t.id; save(); go("shablonlar"); say(L("Shablonga aylantirildi", "Превращено в шаблон")); } return; }
   else if (a === "addLaw"){ const l = META?.laws[b.dataset.k]; if (l) S.org.docs.push({ id: uid(), type: "qonun", title: l.name, number: "", url: l.url, text: "" }); }
   else if (a === "export"){ download(new Blob([JSON.stringify(S, null, 1)], { type:"application/json" }), `huquqyol-kabinet-${iso()}.json`); return; }
@@ -340,7 +476,7 @@ function ics(){
 
 go(tab);
 const pull = !SYNC ? Promise.resolve() : getServer().then(d => {
-  const server = d.data && d.data.v === 1 ? { ...EMPTY(), ...d.data } : null, dirty = S.savedAt && (S.clients.length || S.cases.length || S.templates.length || S.org.docs.length || S.letterhead.lines.some(Boolean));
+  const server = d.data && d.data.v === 1 ? { ...EMPTY(), ...d.data } : null, dirty = S.savedAt && (S.clients.length || S.cases.length || S.templates.length || S.org.docs.length || S.fees?.length || S.payments?.length || S.letterhead.lines.some(Boolean));
   BASE = server ? copy(server) : null; VERSION = d.version || 0; STAMP = d.updatedAt;
   if (server && (!dirty || (server.savedAt || "") >= (S.savedAt || ""))){ S = { ...server, uid: UID }; try { localStorage.setItem(KEY, JSON.stringify(S)); } catch {} setSync("saved"); }
   else if (dirty){ if (server) S = { ...merge3(null, S, server), uid: UID }; pushServer(); }          // oflayn yozilgan ma’lumot yo‘qolmaydi

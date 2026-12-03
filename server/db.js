@@ -202,7 +202,11 @@ const MIGRATIONS = [
      text text, reply text, reply_at timestamptz,
      hidden boolean not null default false,
      created_at timestamptz not null default now());
-   create index reviews_lawyer on reviews(lawyer_id, hidden);`
+   create index reviews_lawyer on reviews(lawyer_id, hidden);`,
+  // v4.4: ishonchnomalar va litsenziyalar reestri; yangi qurilmadan kirish haqida xabar (brauzer izlari — faqat sha256)
+  `alter table org_records drop constraint if exists org_records_kind_check;
+   alter table org_records add constraint org_records_kind_check check (kind in ('contract','deadline','letter','doc','poa','license'));
+   alter table users add column if not exists devices text[] not null default '{}';`
 ];
 
 let pool = null;

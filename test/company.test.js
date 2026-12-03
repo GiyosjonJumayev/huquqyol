@@ -231,6 +231,78 @@ test("Yurist bahosi: faqat bajarilgan ishga, bir marta; javob; moderator yashira
   assert.doesNotMatch(await (await cit.get("/yuristlar")).text(), /1 ta baho/);
 });
 
+test("Kompaniya v4.4: ishonchnoma va litsenziya reestri, huquqiy holat ko‘rsatkichi", opts, async () => {
+  const c = client();
+  assert.equal((await c.post("/api/auth/login", { email: "aziza@test.uz", password: PW })).status, 200);
+  // Ishonchnoma: vakil va muddat majburiy; muddat berilgan sanadan oldin bo‘lmaydi
+  let r = await c.json("/api/company/records", { kind: "poa", title: "Sudda vakillik", category: "sud" });
+  assert.equal(r.status, 400); assert.equal(r.field, "party");
+  r = await c.json("/api/company/records", { kind: "poa", title: "Sudda vakillik", party: "Olimov Jasur", start_date: iso(0), due_date: iso(-5) });
+  assert.equal(r.field, "due_date");
+  r = await c.json("/api/company/records", { kind: "poa", title: "Sudda vakillik", party: "Olimov Jasur", number: "7", category: "sud", start_date: iso(-300), due_date: iso(10) });
+  assert.equal(r.status, 201); assert.equal(r.next, "/kompaniya?b=ishonchnomalar");
+  const poa = r.id;
+  // Litsenziya: muddatsiz ham bo‘ladi, eslatma 60 kun
+  r = await c.json("/api/company/records", { kind: "license", title: "Chakana savdo", party: "Hokimlik", category: "ruxsatnoma" });
+  assert.equal(r.status, 201);
+  assert.equal((await db.one("select remind_days from org_records where id = $1", [r.id])).remind_days, 60);
+  let html = await (await c.get("/kompaniya?b=ishonchnomalar")).text();
+  assert.match(html, /Olimov Jasur/); assert.match(html, /10 kun qoldi/); assert.match(html, /Bekor qilindi/);
+  assert.match(await (await c.get("/kompaniya?b=litsenziyalar")).text(), /muddatsiz/);
+  // Huquqiy holat: 30 kun ichida tugaydigan ishonchnoma — qizil band
+  html = await (await c.get("/kompaniya")).text();
+  assert.match(html, /Huquqiy holat/); assert.match(html, /30 kun ichida tugaydi: 1 ta/);
+  assert.equal((await c.json(`/api/company/records/${poa}/done`)).status, 200);
+  html = await (await c.get("/kompaniya")).text();
+  assert.match(html, /30 kun ichida tugaydigan ishonchnoma yoki litsenziya yo‘q/);
+  // Eksport va import ham ishlaydi
+  const csv = await (await c.get("/kompaniya/eksport/poa")).text();
+  assert.match(csv, /Olimov Jasur/);
+  r = await c.json("/api/company/import", { kind: "poa", csv: "Vakil;Vakolatlar;Amal qilish muddati\r\nKarimova Nodira;Bankda vakillik;31.12.2027\r\nBo‘sh;;\r\n" });
+  assert.equal(r.imported, 1); assert.equal(r.skipped, 1);
+  // Tushunarsiz tur rad etiladi
+  assert.equal((await c.json("/api/company/records", { kind: "boshqa", title: "X" })).status, 400);
+});
+
+test("Yurist: dalolatnoma va to‘lov hisobi (DOCX/PDF), faqat Pro; yangi qurilmadan kirish haqida xat", opts, async () => {
+  const c = client();
+  assert.equal((await c.post("/api/auth/login", { email: "dilshod@test.uz", password: PW })).status, 200);
+  const body = { kind: "act", number: "3", client: "Karimov Bekzod", caseTitle: "Ish haqini undirish", paid: 200000, lang: "uz",
+    rows: [{ date: iso(-2), desc: "Da’vo arizasi", hours: 2, amount: 400000 }, { date: iso(-1), desc: "Sud majlisi", hours: 1.5, amount: 300000 }] };
+  let r = await c.post("/api/lawyer/act/docx", body);
+  assert.equal(r.status, 200); assert.match(r.headers.get("content-disposition"), /dalolatnoma-3\.docx/);
+  assert.equal((await r.arrayBuffer()).byteLength > 3000, true);
+  r = await c.post("/api/lawyer/act/pdf", { ...body, kind: "invoice", lang: "ru", currency: "USD" });
+  assert.equal(r.status, 200); assert.equal(r.headers.get("content-type"), "application/pdf");
+  assert.equal(new TextDecoder().decode((await r.arrayBuffer()).slice(0, 5)), "%PDF-");
+  // Model: jami, to‘langan, qarz
+  const { feeModel, vFeeDoc } = await import("../server/feeDocs.js");
+  const m = feeModel(vFeeDoc(body), "uz");
+  assert.deepEqual([m.total, m.due], [700000, 500000]);
+  assert.ok(m.blocks.some(b => b.t === "table" && b.rows.length === 2));
+  // Tekshiruv: manfiy summa, mijozsiz, qatorsiz
+  assert.equal((await c.json("/api/lawyer/act/pdf", { ...body, rows: [{ desc: "x", amount: -5 }] })).status, 400);
+  assert.equal((await c.json("/api/lawyer/act/pdf", { ...body, client: "" })).field, "client");
+  assert.match((await c.json("/api/lawyer/act/pdf", { ...body, rows: [] })).error, /kamida bitta/);
+  assert.equal((await c.post("/api/lawyer/act/xls", body)).status, 404);
+  // Fuqaro — yo‘q; mehmon — kirish kerak
+  const g = client();
+  assert.equal((await g.post("/api/lawyer/act/pdf", body)).status, 401);
+  // Yangi qurilma: avval Chrome/Windows, keyin Firefox/Android — faqat ikkinchisida xat
+  const login = ua => fetch(base + "/api/auth/login", { method: "POST", headers: { "Content-Type": "application/json", "User-Agent": ua }, body: JSON.stringify({ email: "dilshod@test.uz", password: PW }) });
+  const n0 = mail.filter(x => x.kind === "device").length;
+  await login("Mozilla/5.0 (Windows NT 10.0) AppleWebKit/537.36 Chrome/141.0.0.0 Safari/537.36");
+  await login("Mozilla/5.0 (Windows NT 10.0) AppleWebKit/537.36 Chrome/142.0.0.0 Safari/537.36");      // versiya o‘zgardi — o‘sha qurilma
+  const n1 = mail.filter(x => x.kind === "device").length;
+  await login("Mozilla/5.0 (Android 14; Mobile; rv:133.0) Gecko/133.0 Firefox/133.0");
+  const dev = mail.filter(x => x.kind === "device");
+  assert.equal(dev.length, n1 + 1); assert.ok(n1 - n0 <= 1);
+  const last = dev.at(-1);
+  assert.equal(last.to, "dilshod@test.uz"); assert.match(last.text, /Firefox · Android/); assert.match(last.link, /\/xavfsizlik$/);
+  const d = await db.one("select devices from users where email = 'dilshod@test.uz'");
+  assert.ok(d.devices.length >= 2 && d.devices.length <= 10); assert.ok(d.devices.every(x => /^[0-9a-f]{24}$/.test(x)));
+});
+
 test("Hisob egasi o‘chirilsa — kompaniya yozuvlari va rekvizitlar ham o‘chadi", opts, async () => {
   const c = client();
   assert.equal((await c.post("/api/auth/login", { email: "aziza@test.uz", password: PW })).status, 200);

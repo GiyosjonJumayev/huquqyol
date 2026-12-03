@@ -16,13 +16,17 @@ const err = (key, status = 400, vars) => Object.assign(new ValidationError(key, 
 const FL = { title: ["Nomi", "Название"], party: ["Kontragent", "Контрагент"], due_date: ["Muddat", "Срок"], start_date: ["Sana", "Дата"], name: ["Nomi", "Название"] };
 const fieldErr = (field, key = "required", vars = {}) => Object.assign(err(key, 400, { label: FL[field] || ["", ""], ...vars }), { field });
 
-export const KINDS = ["contract", "deadline", "letter", "doc"];
+export const KINDS = ["contract", "deadline", "letter", "doc", "poa", "license"];
+// Tur → bo‘lim (/kompaniya?b=…)
+export const SECTION = { contract: "shartnomalar", deadline: "muddatlar", letter: "xatlar", doc: "kutubxona", poa: "ishonchnomalar", license: "litsenziyalar" };
 export const CURRENCIES = ["UZS", "USD", "EUR", "RUB"];
 export const REPEATS = ["none", "month", "quarter", "year"];
 export const CATS = {
   deadline: ["litsenziya", "ishonchnoma", "hisobot", "shartnoma", "mehnat", "soliq", "sud", "boshqa"],
   letter: ["murojaat", "pretenziya", "sorov", "javob", "xabarnoma", "boshqa"],
-  doc: ["ustav", "qoida", "buyruq", "yoriqnoma", "ishonchnoma", "litsenziya", "shartnoma", "qonun", "boshqa"]
+  doc: ["ustav", "qoida", "buyruq", "yoriqnoma", "ishonchnoma", "litsenziya", "shartnoma", "qonun", "boshqa"],
+  poa: ["sud", "soliq", "bank", "davlat", "shartnoma", "umumiy", "boshqa"],
+  license: ["litsenziya", "ruxsatnoma", "sertifikat", "boshqa"]
 };
 export const SIZES = ["1-10", "11-50", "51-250", "250+"];
 // Kompaniya uchun mos tasdiqlangan shablonlar (advokat maydonlarisiz)
@@ -73,6 +77,16 @@ export function vRecord(kind, b, members = []){
       start_date: vDate(b?.start_date, "start_date") || todayISO(), due_date: vDate(b?.due_date, "due_date"), remind_days: vInt(b?.remind_days, 3, 0, 365) });
     if (!r.direction) throw fieldErr("direction", "option", { label: "Yo‘nalish" });
     if (r.due_date && r.due_date < r.start_date) throw fieldErr("due_date", "dateOrder");
+  } else if (kind === "poa"){
+    // Ishonchnoma: kimga (vakil), vakolatlar (sarlavha), berilgan sana, amal qilish muddati (majburiy — eslatma shunga qarab)
+    Object.assign(r, { party: vText(b?.party, 300, "party", 2), category: pickOf(CATS.poa, b?.category, "umumiy"), number: vText(b?.number, 60, "number"),
+      start_date: vDate(b?.start_date, "start_date"), due_date: vDate(b?.due_date, "due_date", true), remind_days: vInt(b?.remind_days, 14, 0, 365) });
+    if (r.start_date && r.due_date < r.start_date) throw fieldErr("due_date", "dateOrder");
+  } else if (kind === "license"){
+    // Litsenziya / ruxsatnoma: bergan organ, raqam, sana, muddat (muddatsiz bo‘lsa — bo‘sh)
+    Object.assign(r, { party: vText(b?.party, 300, "party"), category: pickOf(CATS.license, b?.category, "litsenziya"), number: vText(b?.number, 60, "number"),
+      start_date: vDate(b?.start_date, "start_date"), due_date: vDate(b?.due_date, "due_date"), remind_days: vInt(b?.remind_days, 60, 0, 365), url: vUrl(b?.url) });
+    if (r.start_date && r.due_date && r.due_date < r.start_date) throw fieldErr("due_date", "dateOrder");
   } else {
     Object.assign(r, { category: pickOf(CATS.doc, b?.category, "boshqa"), number: vText(b?.number, 60, "number"), start_date: vDate(b?.start_date, "start_date"),
       due_date: vDate(b?.due_date, "due_date"), remind_days: vInt(b?.remind_days, 30, 0, 365), url: vUrl(b?.url) });
@@ -143,12 +157,37 @@ export async function dashboard(orgId, today = todayISO()){
        order by due_date asc limit 12`, [orgId, today]),
     q(`select count(*) filter (where direction = 'in')::int as inn, count(*) filter (where direction = 'out')::int as out from org_records
        where org_id = $1 and kind = 'letter' and start_date >= date_trunc('month', $2::date)`, [orgId, today]),
-    one(`select bool_or(kind = 'contract') as contract, bool_or(kind = 'deadline') as deadline, bool_or(kind = 'letter' and direction = 'out') as letter from org_records where org_id = $1`, [orgId])
+    one(`select bool_or(kind = 'contract') as contract, bool_or(kind = 'deadline') as deadline, bool_or(kind = 'letter' and direction = 'out') as letter,
+         bool_or(kind in ('poa', 'license')) as registry,
+         count(*) filter (where kind = 'contract' and status = 'active' and due_date is null)::int as nodue,
+         count(*) filter (where status = 'active' and due_date is not null and assignee_id is null)::int as noowner,
+         count(*) filter (where kind in ('poa', 'license') and status = 'active' and due_date between $2::date and $2::date + 30)::int as expiring,
+         count(*) filter (where kind = 'poa' and status = 'active' and due_date between $2::date and $2::date + 30)::int as expiring_poa
+       from org_records where org_id = $1`, [orgId, today])
   ]);
   const by = Object.fromEntries(KINDS.map(k => [k, { active: 0, overdue: 0, soon: 0 }]));
   for (const r of counts.rows) by[r.kind] = r;
   return { by, sums: sums.rows, upcoming: upcoming.rows.map(num), letters: letters.rows[0] || { inn: 0, out: 0 }, firsts: firsts || {},
     overdue: KINDS.reduce((n, k) => n + by[k].overdue, 0), soon: KINDS.reduce((n, k) => n + by[k].soon, 0) };
+}
+
+/**
+ * Huquqiy holat: tekshiriladigan oddiy qoidalar (hech qanday qonuniy muddat o‘ylab topilmaydi — faqat kiritilgan ma’lumot bo‘yicha).
+ * Har biri: k (matn kaliti), ok, n (nechta muammo), href (tuzatish joyi). Ball = bajarilganlar ulushi.
+ */
+export function healthChecks(dash, org, members = 1){
+  const f = dash.firsts || {}, r = org?.req || {};
+  const lateKind = KINDS.find(k => dash.by[k]?.overdue);
+  const checks = [
+    { k: "h_overdue", ok: !dash.overdue, n: dash.overdue, href: lateKind ? `/kompaniya?b=${SECTION[lateKind]}&muddat=overdue` : "" },
+    { k: "h_expiring", ok: !f.expiring, n: f.expiring || 0, href: `/kompaniya?b=${f.expiring_poa ? "ishonchnomalar" : "litsenziyalar"}&muddat=soon` },
+    { k: "h_nodue", ok: !f.nodue, n: f.nodue || 0, href: "/kompaniya?b=shartnomalar" },
+    { k: "h_registry", ok: !!f.registry, n: 0, href: "/kompaniya?b=ishonchnomalar&yangi=1" },
+    { k: "h_req", ok: !!(org?.inn && r.address && r.director && r.account), n: 0, href: "/kompaniya?b=rekvizitlar" }
+  ];
+  if (members > 1) checks.push({ k: "h_owner", ok: !f.noowner, n: f.noowner || 0, href: "/kompaniya?b=muddatlar" });
+  const score = Math.round(checks.filter(c => c.ok).length / checks.length * 100);
+  return { score, checks, level: score >= 80 ? "good" : score >= 50 ? "mid" : "low" };
 }
 
 // ---------- Yozish ----------
@@ -167,7 +206,6 @@ async function insertRecord(run, orgId, userId, r){
     [orgId, r.kind, userId, ...vals])).rows[0];
   return { id: Number(row.id), number: row.number };
 }
-const SECTION = { contract: "shartnomalar", deadline: "muddatlar", letter: "xatlar", doc: "kutubxona" };
 
 export async function createRecord(req, res){
   const orgId = needOrg(req), members = (await membersOf(orgId)).map(m => m.id);
@@ -266,7 +304,9 @@ const CSV_COLS = {
   contract: ["number", "title", "party", "party_inn", "amount", "currency", "start_date", "due_date", "status", "assignee", "note"],
   deadline: ["title", "category", "due_date", "repeat", "remind_days", "status", "assignee", "note"],
   letter: ["number", "direction", "start_date", "party", "title", "category", "due_date", "status", "assignee", "note"],
-  doc: ["category", "title", "number", "start_date", "due_date", "url", "status", "note"]
+  doc: ["category", "title", "number", "start_date", "due_date", "url", "status", "note"],
+  poa: ["number", "title", "party", "category", "start_date", "due_date", "remind_days", "status", "assignee", "note"],
+  license: ["category", "title", "party", "number", "start_date", "due_date", "remind_days", "url", "status", "assignee", "note"]
 };
 // Excel formula in’ektsiyasidan himoya: =, +, -, @ bilan boshlanadigan katak matn sifatida
 const cell = v => { let s = String(v ?? ""); if (/^[=+\-@\t\r]/.test(s)) s = "'" + s; return /[",;\r\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s; };
@@ -350,12 +390,13 @@ export function parseCsv(text){
 }
 const IMPORT_ALIAS = { "raqami": "number", "№": "number", "nomi": "title", "predmet": "title", "shartnoma predmeti": "title", "kontragent": "party", "stir": "party_inn", "inn": "party_inn",
   "summa": "amount", "valyuta": "currency", "boshlanish": "start_date", "tuzilgan sana": "start_date", "muddat": "due_date", "tugash sanasi": "due_date", "izoh": "note",
+  "vakil": "party", "kimga": "party", "organ": "party", "bergan organ": "party", "berilgan sana": "start_date", "amal qilish muddati": "due_date", "vakolatlar": "title",
   "turi": "category", "takror": "repeat", "yo‘nalish": "direction", "sana": "start_date" };
 const toIso = v => { const s = String(v || "").trim(), m = /^(\d{1,2})[./](\d{1,2})[./](\d{4})$/.exec(s); return m ? `${m[3]}-${m[2].padStart(2, "0")}-${m[1].padStart(2, "0")}` : s; };
 export const IMPORT_MAX = 1000;
 export async function importRecords(req, res){
   const orgId = needOrg(req), kind = req.body?.kind;
-  if (!["contract", "deadline", "doc"].includes(kind)) throw err("option", 400, { label: ["Tur", "Тип"] });
+  if (!["contract", "deadline", "doc", "poa", "license"].includes(kind)) throw err("option", 400, { label: ["Tur", "Тип"] });
   const rows = parseCsv(req.body?.csv);
   if (rows.length < 2) throw Object.assign(err("csvEmpty"), { field: "csv" });
   if (rows.length - 1 > IMPORT_MAX) throw Object.assign(err("csvBig", 400, { n: IMPORT_MAX }), { field: "csv" });

@@ -5,7 +5,7 @@ import { toCyrillic } from "../public/translit.js";
 import { fmtSum, fmtDate } from "../public/i18n.js";
 import { PRACTICE } from "./kb.js";
 import { parseISO, dayDiff } from "./dates.js";
-import { CATS, CURRENCIES, REPEATS, SIZES, COMPANY_AREAS, companyTemplates, prefill, letterhead, todayISO } from "./company.js";
+import { CATS, CURRENCIES, REPEATS, SIZES, COMPANY_AREAS, KINDS, SECTION, companyTemplates, prefill, letterhead, todayISO } from "./company.js";
 
 const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&":"&amp;", "<":"&lt;", ">":"&gt;", '"':"&quot;", "'":"&#39;" }[c]));
 const T = {
@@ -14,6 +14,23 @@ const T = {
   s_umumiy: ["Umumiy", "Обзор"], s_shartnomalar: ["Shartnomalar", "Договоры"], s_muddatlar: ["Muddatlar", "Сроки"], s_xatlar: ["Xatlar jurnali", "Журнал писем"],
   s_kutubxona: ["Ichki hujjatlar", "Внутренние документы"], s_kontragentlar: ["Kontragentlar", "Контрагенты"], s_tarix: ["Tarix", "История"],
   mine: ["Faqat menga biriktirilgan", "Только мои"],
+  s_ishonchnomalar: ["Ishonchnomalar", "Доверенности"], s_litsenziyalar: ["Litsenziyalar", "Лицензии"], k_poa: ["ishonchnoma", "доверенность"], k_license: ["litsenziya", "лицензия"],
+  poaLead: ["Kompaniya bergan barcha ishonchnomalar: kimga, qanday vakolat, qachongacha. Muddati tugashidan oldin eslatamiz; xodim ketsa — «Bekor qilindi» deb belgilang.", "Все доверенности компании: кому, какие полномочия, до какого числа. Напомним до истечения срока; если сотрудник уволился — отметьте «Отозвана»."],
+  licLead: ["Litsenziya, ruxsatnoma va sertifikatlar: raqami, bergan organ va amal qilish muddati. Odatda yangilash uchun oldindan ariza beriladi — shuning uchun eslatma 60 kun oldin.", "Лицензии, разрешения и сертификаты: номер, выдавший орган и срок действия. Продление обычно подают заранее — поэтому напоминание за 60 дней."],
+  f_title_poa: ["Vakolatlar (qisqacha)", "Полномочия (кратко)"], f_party_poa: ["Vakil — kimga berilgan (F.I.Sh.)", "Представитель — кому выдана (ФИО)"], f_start_poa: ["Berilgan sana", "Дата выдачи"],
+  f_due_poa: ["Amal qilish muddati (shu sanagacha)", "Срок действия (до этой даты)"], poaHint: ["Masalan: sudda kompaniya nomidan vakillik qilish", "Например: представлять компанию в суде"],
+  f_title_license: ["Faoliyat turi yoki hujjat nomi", "Вид деятельности или название документа"], f_party_license: ["Bergan organ", "Выдавший орган"], f_start_license: ["Berilgan sana", "Дата выдачи"],
+  f_due_license: ["Amal qilish muddati (muddatsiz bo‘lsa — bo‘sh qoldiring)", "Срок действия (если бессрочно — оставьте пустым)"], unlimited: ["muddatsiz", "бессрочно"],
+  revoke: ["Bekor qilindi", "Отозвана"], revokedTag: ["bekor qilingan", "отозвана"],
+  cat_bank: ["Bank", "Банк"], cat_davlat: ["Davlat organlari", "Госорганы"], cat_umumiy: ["Umumiy (bosh)", "Генеральная"], cat_ruxsatnoma: ["Ruxsatnoma", "Разрешение"], cat_sertifikat: ["Sertifikat", "Сертификат"],
+  health: ["Huquqiy holat", "Правовое состояние"], healthLead: ["Kiritilgan ma’lumotlar bo‘yicha oddiy tekshiruv. Har bir qizil band — tuzatish uchun havola.", "Простая проверка по введённым данным. Каждый красный пункт — ссылка, чтобы исправить."],
+  hl_good: ["Yaxshi", "Хорошо"], hl_mid: ["E’tibor kerak", "Нужно внимание"], hl_low: ["Xavf bor", "Есть риски"], fix: ["Tuzatish →", "Исправить →"],
+  h_overdue: ["Muddati o‘tgan yozuv yo‘q", "Нет просроченных записей"], h_overdue_n: ["Muddati o‘tgan yozuvlar: {n}", "Просроченных записей: {n}"],
+  h_expiring: ["30 kun ichida tugaydigan ishonchnoma yoki litsenziya yo‘q", "Нет доверенностей и лицензий, истекающих в 30 дней"], h_expiring_n: ["30 kun ichida tugaydi: {n} ta ishonchnoma yoki litsenziya", "Истекают в 30 дней: {n} доверенностей или лицензий"],
+  h_nodue: ["Har bir faol shartnomada tugash sanasi bor", "У каждого активного договора есть дата окончания"], h_nodue_n: ["Tugash sanasi yo‘q shartnomalar: {n}", "Договоров без даты окончания: {n}"],
+  h_registry: ["Ishonchnoma va litsenziyalar reestri yuritiladi", "Ведётся реестр доверенностей и лицензий"], h_registry_n: ["Ishonchnoma va litsenziyalar hali kiritilmagan", "Доверенности и лицензии ещё не внесены"],
+  h_req: ["Rekvizitlar to‘liq (STIR, manzil, rahbar, hisob raqami)", "Реквизиты заполнены (ИНН, адрес, руководитель, счёт)"], h_req_n: ["Rekvizitlar to‘liq emas", "Реквизиты заполнены не полностью"],
+  h_owner: ["Har bir muddatli yozuvga mas’ul biriktirilgan", "У каждой записи со сроком есть ответственный"], h_owner_n: ["Mas’ulsiz muddatli yozuvlar: {n}", "Записей со сроком без ответственного: {n}"],
   kpLead: ["Shartnoma va xatlardagi tomonlar avtomatik yig‘iladi: kim bilan nechta faol shartnoma, qancha summa, qaysi muddat yaqin.", "Стороны из договоров и писем собираются автоматически: сколько активных договоров, на какую сумму, какой срок ближе."],
   kpCon: ["Faol shartnomalar", "Активные договоры"], kpLet: ["Xatlar", "Письма"], kpNext: ["Eng yaqin muddat", "Ближайший срок"], kpSum: ["Summa (so‘m)", "Сумма (сум)"], kpOver: ["muddati o‘tgan: {n}", "просрочено: {n}"],
   thLead: ["Kompaniya jamoasi nima qilgani: kim, qachon, qaysi yozuv. Matn va summalar jurnalga yozilmaydi.", "Что делала команда: кто, когда, какая запись. Тексты и суммы в журнал не пишутся."],
@@ -38,7 +55,7 @@ const T = {
   k_overdue: ["Muddati o‘tgan", "Просрочено"], k_soon: ["Eslatma vaqti keldi", "Пора напомнить"], k_contracts: ["Faol shartnomalar", "Активные договоры"],
   k_letters: ["Shu oy xatlar", "Письма за месяц"], inOut: ["kiruvchi {a} · chiquvchi {b}", "входящих {a} · исходящих {b}"],
   upcoming: ["Yaqin muddatlar", "Ближайшие сроки"], noUpcoming: ["Yaqin 30 kunda muddat yo‘q. Yangi muddat yoki shartnoma qo‘shing — tizim oldindan eslatadi.", "В ближайшие 30 дней сроков нет. Добавьте срок или договор — система напомнит заранее."],
-  quick: ["Tezkor amallar", "Быстрые действия"], addContract: ["+ Shartnoma", "+ Договор"], addDeadline: ["+ Muddat", "+ Срок"], addLetter: ["+ Xat", "+ Письмо"], makeDoc: ["Hujjat tayyorlash", "Подготовить документ"],
+  quick: ["Tezkor amallar", "Быстрые действия"], addContract: ["+ Shartnoma", "+ Договор"], addDeadline: ["+ Muddat", "+ Срок"], addLetter: ["+ Xat", "+ Письмо"], addPoa: ["+ Ishonchnoma", "+ Доверенность"], makeDoc: ["Hujjat tayyorlash", "Подготовить документ"],
   daysLeft: ["{n} kun qoldi", "осталось {n} дн."], today: ["bugun", "сегодня"], late: ["{n} kun o‘tdi", "просрочено {n} дн."], doneTag: ["bajarildi", "выполнено"],
   // Ro‘yxat
   search: ["Qidirish", "Поиск"], searchPh: ["Nomi, kontragent, raqam yoki STIR", "Название, контрагент, номер или ИНН"], status: ["Holat", "Статус"],
@@ -87,8 +104,8 @@ const T = {
   privacy: ["Ma’lumotlar faqat kompaniyangiz jamoasiga ko‘rinadi. Har bir o‘zgarish jurnalga yoziladi (matnsiz). Eksport istalgan vaqtda.", "Данные видит только команда вашей компании. Каждое изменение записывается в журнал (без текста). Выгрузка — в любое время."]
 };
 const L = lang => (k, v = {}) => { const s = (T[k] || [k, k])[lang === "ru" ? 1 : 0].replace(/\{(\w+)\}/g, (_, x) => v[x] ?? ""); return lang === "cyr" ? toCyrillic(s) : s; };
-const SECTIONS = ["umumiy", "shartnomalar", "muddatlar", "xatlar", "kutubxona", "kontragentlar", "hujjatlar", "qonunlar", "rekvizitlar", "tarix"];
-const KIND_OF = { shartnomalar: "contract", muddatlar: "deadline", xatlar: "letter", kutubxona: "doc" };
+const SECTIONS = ["umumiy", "shartnomalar", "muddatlar", "ishonchnomalar", "litsenziyalar", "xatlar", "kutubxona", "kontragentlar", "hujjatlar", "qonunlar", "rekvizitlar", "tarix"];
+const KIND_OF = Object.fromEntries(KINDS.map(k => [SECTION[k], k]));
 export const sectionOf = b => SECTIONS.includes(b) ? b : "umumiy";
 
 const field = (id, label, input, hint = "", cls = "") => `<div class="field${cls ? " " + cls : ""}"><label for="${id}">${esc(label)}</label>${input}${hint ? `<span class="hint" id="${id}_h">${esc(hint)}</span>` : ""}</div>`;
@@ -102,7 +119,7 @@ const err = `<p class="err" data-err role="alert" hidden></p>`;
 function dueBadge(r, t, today){
   if (!r.due_date) return "—";
   const n = dayDiff(parseISO(today), parseISO(r.due_date));
-  if (r.status !== "active") return `<span class="small muted">${esc(t("doneTag"))}</span>`;
+  if (r.status !== "active") return `<span class="small muted">${esc(t(r.kind === "poa" ? "revokedTag" : "doneTag"))}</span>`;
   const cls = n < 0 ? "late" : n <= r.remind_days ? "soon" : "ok";
   const txt = n < 0 ? t("late", { n: -n }) : n === 0 ? t("today") : t("daysLeft", { n });
   return `<span class="due ${cls}">${esc(txt)}</span>`;
@@ -146,14 +163,19 @@ function overview(t, lang, ctx, d, today, query){
     ${tile(s.soon ? "soon" : "", t("k_soon"), s.soon, "", "/kompaniya?b=muddatlar&muddat=soon")}
     ${tile("", t("k_contracts"), by.contract.active, sums, "/kompaniya?b=shartnomalar")}
     ${tile("", t("k_letters"), Number(s.letters.inn) + Number(s.letters.out), t("inOut", { a: s.letters.inn, b: s.letters.out }), "/kompaniya?b=xatlar")}</div>`;
-  const SEC = { contract: "shartnomalar", deadline: "muddatlar", letter: "xatlar", doc: "kutubxona" };
+  const SEC = SECTION, h = d.health;
+  const healthBox = h ? `<section class="card health ${h.level}" aria-labelledby="hlH"><div class="hlhead">
+      <div class="hlscore" role="img" aria-label="${esc(t("health"))}: ${h.score}/100"><span>${h.score}</span><small>/100</small></div>
+      <div><h2 class="sec2" id="hlH">${esc(t("health"))} · <span class="hltag">${esc(t("hl_" + h.level))}</span></h2><p class="small muted">${esc(t("healthLead"))}</p></div></div>
+      <ul class="hllist">${h.checks.map(c => `<li class="${c.ok ? "ok" : "bad"}"><span aria-hidden="true">${c.ok ? "✓" : "!"}</span>
+        <span>${esc(c.ok ? t(c.k) : t(c.k + "_n", { n: c.n }))}${!c.ok && c.href && ctx.write ? ` <a href="${c.href}">${esc(t("fix"))}</a>` : ""}</span></li>`).join("")}</ul></section>` : "";
   const up = s.upcoming.length ? `<ul class="uplist">${s.upcoming.map(r => `<li><span class="when">${esc(date(r.due_date, lang))}</span>
       <a href="/kompaniya?b=${SEC[r.kind]}&id=${r.id}">${esc(r.title)}</a>${r.party ? ` <span class="small muted">· ${esc(r.party)}</span>` : ""} ${dueBadge(r, t, today)}</li>`).join("")}</ul>`
     : `<p class="empty">${esc(t("noUpcoming"))}</p>`;
   const quick = ctx.write ? `<section aria-labelledby="qH"><h2 class="sec" id="qH">${esc(t("quick"))}</h2><p class="rowbtn">
-      <a class="btn primary" href="/kompaniya?b=shartnomalar&yangi=1">${esc(t("addContract"))}</a><a class="btn ghost" href="/kompaniya?b=muddatlar&yangi=1">${esc(t("addDeadline"))}</a>
+      <a class="btn primary" href="/kompaniya?b=shartnomalar&yangi=1">${esc(t("addContract"))}</a><a class="btn ghost" href="/kompaniya?b=muddatlar&yangi=1">${esc(t("addDeadline"))}</a><a class="btn ghost" href="/kompaniya?b=ishonchnomalar&yangi=1">${esc(t("addPoa"))}</a>
       <a class="btn ghost" href="/kompaniya?b=xatlar&yangi=1">${esc(t("addLetter"))}</a><a class="btn ghost" href="/kompaniya?b=hujjatlar">${esc(t("makeDoc"))}</a></p></section>` : "";
-  return `${onb}${tiles}<section aria-labelledby="upH"><h2 class="sec" id="upH">${esc(t("upcoming"))}</h2>${up}
+  return `${onb}${tiles}${healthBox}<section aria-labelledby="upH"><h2 class="sec" id="upH">${esc(t("upcoming"))}</h2>${up}
     <p class="small"><a href="/kompaniya/kalendar" download>${esc(t("ics"))}</a></p></section>${quick}`;
 }
 
@@ -167,9 +189,9 @@ function registry(t, lang, ctx, kind, sec, d, today, query){
       ${kind !== "doc" ? field("f_m", t("c_due"), sel("f_m", "muddat", [["", t("m_all")], ["soon", t("m_soon")], ["overdue", t("m_overdue")]], muddat)) : ""}
       ${ctx.members.length > 1 ? `<label class="check"><input type="checkbox" name="meniki" value="1"${query.meniki === "1" ? " checked" : ""}> ${esc(t("mine"))}</label>` : ""}
       <button class="btn ghost" type="submit">${esc(t("filter"))}</button></form>`;
-  const exp = `<p class="small rowbtn cexp"><a href="/kompaniya/eksport/${kind}" download>${esc(t("csv"))}</a>${kind === "deadline" || kind === "contract" ? `<a href="/kompaniya/kalendar" download>${esc(t("ics"))}</a>` : ""}</p>`;
+  const exp = `<p class="small rowbtn cexp"><a href="/kompaniya/eksport/${kind}" download>${esc(t("csv"))}</a>${kind !== "letter" && kind !== "doc" ? `<a href="/kompaniya/kalendar" download>${esc(t("ics"))}</a>` : ""}</p>`;
   const act = r => !ctx.write ? "" : `<a class="linkbtn" href="/kompaniya?b=${sec}&id=${r.id}#forma">${esc(t("edit"))}</a>
-      ${r.status === "active" ? `<button class="linkbtn" type="button" data-post="/api/company/records/${r.id}/done">${esc(t("done"))}</button>` : `<button class="linkbtn" type="button" data-post="/api/company/records/${r.id}/reopen">${esc(t("reopen"))}</button>`}
+      ${r.status === "active" ? `<button class="linkbtn" type="button" data-post="/api/company/records/${r.id}/done">${esc(t(kind === "poa" ? "revoke" : "done"))}</button>` : `<button class="linkbtn" type="button" data-post="/api/company/records/${r.id}/reopen">${esc(t("reopen"))}</button>`}
       <button class="linkbtn danger" type="button" data-post="/api/company/records/${r.id}/delete" data-confirm>${esc(t("del"))}</button>`;
   const cat = r => r.category ? t("cat_" + r.category) : "";
   const COLS = {
@@ -179,7 +201,11 @@ function registry(t, lang, ctx, kind, sec, d, today, query){
     letter: [[t("c_number"), r => `<b>${esc(r.number || "—")}</b><br><span class="tag ${r.direction}">${esc(t(r.direction === "in" ? "d_in" : "d_out"))}</span>`], [t("c_date"), r => esc(date(r.start_date, lang))],
       [t("f_party_letter"), r => esc(r.party || "—")], [t("f_title_letter"), r => `${esc(r.title)}<br><span class="small muted">${esc(cat(r))}</span>`], [t("f_due_letter"), r => r.due_date ? `${esc(date(r.due_date, lang))}<br>${dueBadge(r, t, today)}` : "—"]],
     doc: [[t("c_type"), r => esc(cat(r))], [t("f_title_doc"), r => `<b>${r.url ? `<a href="${esc(r.url)}" target="_blank" rel="noopener noreferrer">${esc(r.title)} ↗</a>` : esc(r.title)}</b>`], [t("c_number"), r => esc(r.number || "—")],
-      [t("c_date"), r => esc(date(r.start_date, lang))], [t("f_due_doc"), r => r.due_date ? `${esc(date(r.due_date, lang))}<br>${dueBadge(r, t, today)}` : "—"]]
+      [t("c_date"), r => esc(date(r.start_date, lang))], [t("f_due_doc"), r => r.due_date ? `${esc(date(r.due_date, lang))}<br>${dueBadge(r, t, today)}` : "—"]],
+    poa: [[t("c_number"), r => esc(r.number || "—")], [t("f_party_poa"), r => `<b>${esc(r.party || "—")}</b>`], [t("f_title_poa"), r => `${esc(r.title)}<br><span class="small muted">${esc(cat(r))}</span>`],
+      [t("f_start_poa"), r => esc(date(r.start_date, lang))], [t("c_due"), r => `${esc(date(r.due_date, lang))}<br>${dueBadge(r, t, today)}`]],
+    license: [[t("c_type"), r => esc(cat(r))], [t("f_title_license"), r => `<b>${r.url ? `<a href="${esc(r.url)}" target="_blank" rel="noopener noreferrer">${esc(r.title)} ↗</a>` : esc(r.title)}</b>${r.number ? `<br><span class="small muted">№ ${esc(r.number)}</span>` : ""}`],
+      [t("f_party_license"), r => esc(r.party || "—")], [t("c_due"), r => r.due_date ? `${esc(date(r.due_date, lang))}<br>${dueBadge(r, t, today)}` : `<span class="small muted">${esc(t("unlimited"))}</span>`]]
   }[kind];
   const table = rows.length ? `<p class="small muted" role="status">${esc(t("found", { n: rows.length }))}</p><div class="tscroll" tabindex="0"><table class="ctable"><thead><tr>${COLS.map(c => `<th scope="col">${esc(c[0])}</th>`).join("")}<th scope="col">${esc(t("c_who"))}</th>${ctx.write ? `<th scope="col"><span class="sr">${esc(t("c_act"))}</span></th>` : ""}</tr></thead>
       <tbody>${rows.map(r => `<tr class="${r.status !== "active" ? "closed" : ""}">${COLS.map(c => `<td${c[2] ? ` class="${c[2]}"` : ""}>${c[1](r)}</td>`).join("")}<td>${esc(who.get(r.assignee_id) || "—")}</td>${ctx.write ? `<td class="acts">${act(r)}</td>` : ""}</tr>`).join("")}</tbody></table></div>`
@@ -191,7 +217,8 @@ function registry(t, lang, ctx, kind, sec, d, today, query){
       <p class="rowbtn"><button class="btn primary" type="submit">${esc(t("impBtn"))}</button><a class="small" href="/kompaniya/eksport/${kind}" download>${esc(t("impSample"))}</a></p>
       <ul class="small err" data-import-bad hidden></ul>${err}</form></details>` : "";
   const done = /^\d+$/.test(query.import || "") ? `<p class="note ok" role="status">✓ ${esc(t("impDone", { n: query.import }))}${/^\d+$/.test(query.skip || "") ? ` ${esc(t("impSkip", { n: query.skip }))}` : ""}</p>` : "";
-  return `<h2 class="sec">${esc(t("s_" + sec))}</h2>${done}${form}${imp}${filters}${table}${exp}`;
+  const lead = kind === "poa" ? t("poaLead") : kind === "license" ? t("licLead") : "";
+  return `<h2 class="sec">${esc(t("s_" + sec))}</h2>${lead ? `<p class="lead">${esc(lead)}</p>` : ""}${done}${form}${imp}${filters}${table}${exp}`;
 }
 
 function recordForm(t, lang, ctx, kind, sec, r, query){
@@ -218,6 +245,14 @@ function recordForm(t, lang, ctx, kind, sec, r, query){
       <div class="grid2">${field(id("p"), t("f_party_letter"), inp(id("p"), "party", v.party, `required minlength="2" maxlength="300"`), "", "need")}${cats}</div>${title}
       <div class="grid2">${field(id("no"), t("f_number"), inp(id("no"), "number", v.number, `maxlength="60" placeholder="${esc(t("f_numberAuto"))}"`))}${dt("start_date", t("f_start_letter"), v.start_date || todayISO())}
       ${dt("due_date", t("f_due_letter"), v.due_date)}${remind(3)}${field(id("as"), t("f_assignee"), members)}</div>${note}`;
+  else if (kind === "poa") body = `<div class="grid2">${field(id("p"), t("f_party_poa"), inp(id("p"), "party", v.party, `required minlength="2" maxlength="300" autocomplete="off"`), "", "need")}${cats}</div>
+      ${field(id("t"), t("f_title_poa"), inp(id("t"), "title", v.title, `required minlength="2" maxlength="300" placeholder="${esc(t("poaHint"))}"`), "", "need")}
+      <div class="grid2">${field(id("no"), t("f_number"), inp(id("no"), "number", v.number, `maxlength="60"`))}${dt("start_date", t("f_start_poa"), v.start_date)}
+      ${dt("due_date", t("f_due_poa"), v.due_date, true)}${remind(14)}${field(id("as"), t("f_assignee"), members)}</div>${note}<p class="small muted">${esc(t("dueOwn"))}</p>`;
+  else if (kind === "license") body = `${title}<div class="grid2">${cats}${field(id("p"), t("f_party_license"), inp(id("p"), "party", v.party, `maxlength="300"`))}
+      ${field(id("no"), t("f_number"), inp(id("no"), "number", v.number, `maxlength="60"`))}${dt("start_date", t("f_start_license"), v.start_date)}
+      ${dt("due_date", t("f_due_license"), v.due_date)}${remind(60)}${field(id("as"), t("f_assignee"), members)}</div>
+      ${field(id("u"), t("f_url"), inp(id("u"), "url", v.url, `type="url" maxlength="500" placeholder="https://"`))}${note}<p class="small muted">${esc(t("dueOwn"))}</p>`;
   else body = `${title}<div class="grid2">${cats}${field(id("no"), t("f_number"), inp(id("no"), "number", v.number, `maxlength="60"`))}
       ${dt("start_date", t("f_start_doc"), v.start_date)}${dt("due_date", t("f_due_doc"), v.due_date)}${remind(30)}</div>
       ${field(id("u"), t("f_url"), inp(id("u"), "url", v.url, `type="url" maxlength="500" placeholder="https://"`))}${note}`;
@@ -293,7 +328,7 @@ function partiesSec(t, lang, d, today){
 }
 // ---------- Tarix ----------
 function historySec(t, lang, d){
-  const SEC = { contract: "shartnomalar", deadline: "muddatlar", letter: "xatlar", doc: "kutubxona" };
+  const SEC = SECTION;
   const when = x => (s => lang === "cyr" ? toCyrillic(s) : s)(`${fmtDate(new Date(x), lang === "ru" ? "ru" : "uz")}, ${new Date(x).toTimeString().slice(0, 5)}`);
   const rows = d.history || [];
   return `<h2 class="sec">${esc(t("s_tarix"))}</h2><p class="lead">${esc(t("thLead"))}</p>

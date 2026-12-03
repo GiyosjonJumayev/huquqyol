@@ -1,5 +1,14 @@
 # O‘zgarishlar tarixi
 
+## 4.4.0 — 2026-11-30 · Yurist uchun vaqt va hisob-kitob, kompaniya uchun ishonchnoma va litsenziyalar
+- **Yurist Pro — «Vaqt va hisob»:** taymer (ish ustida ishlaganda yoqiladi, 6 daqiqalik aniqlikda stavka bo‘yicha yoziladi, sahifa yopilsa ham to‘xtamaydi),
+  xizmat va olingan to‘lovlarni yozish, ish bo‘yicha qarz, oy bo‘yicha ko‘rsatkichlar. Bir tugma bilan **bajarilgan ishlar dalolatnomasi** va **to‘lov uchun hisob**
+  (Word/PDF, blankada, raqam avtomatik). Excel (CSV) ga yuklash. Hujjatlar serverda saqlanmaydi.
+- **Kompaniya:** «Ishonchnomalar» (kimga, qanday vakolat, qachongacha; «Bekor qilindi») va «Litsenziyalar» (litsenziya, ruxsatnoma, sertifikat; muddatsiz ham) —
+  muddat tugashidan oldin eslatma, kunlik xat, kalendar, Excel eksport/import. Paneldagi **«Huquqiy holat»** ko‘rsatkichi (0–100): muddati o‘tganlar,
+  30 kunda tugaydigan ishonchnoma/litsenziyalar, tugash sanasiz shartnomalar, rekvizitlar, mas’ulsiz yozuvlar — har biri tuzatish havolasi bilan.
+- **Xavfsizlik:** yangi qurilmadan kirilganda e-pochtaga ogohlantirish (qurilma izi — brauzer va OT turidan xesh, IP’siz, oxirgi 10 ta). Maxfiylik matni yangilandi.
+
 ## 4.3.0 — 2026-11-30 · Yurist baholari, kompaniya uchun kontragentlar, tarix va import
 - **Yurist baholari:** fuqaro faqat platformada **bajarilgan** kelishuv uchun bir marta baho qo‘yadi (1–5 yulduz va ixtiyoriy izoh).
   Yurist bir marta ochiq javob yozadi. Profilda «Mijozlar baholari» (ism qisqartiriladi: «Bekzod T.»), katalog kartasida o‘rtacha baho.

@@ -69,7 +69,11 @@ export function cyrillicModel(model){
       ...(b.parts ? { parts: b.parts.map(tp) } : {}),
       ...(b.lines ? { lines: b.lines.map(l => l.map(tp)) } : {}),
       ...(b.items ? { items: b.items.map(l => l.map(tp)) } : {}),
-      ...(b.right ? { right: b.right.map(tp) } : {})
+      ...(b.right ? { right: b.right.map(tp) } : {}),
+      ...(b.value != null ? { value: toCyrillic(b.value) } : {}),
+      ...(b.head ? { head: b.head.map(toCyrillic) } : {}),
+      ...(b.rows ? { rows: b.rows.map(r => r.map(c => toCyrillic(String(c)))) } : {}),
+      ...(b.cols ? { cols: b.cols.map(col => col.map(toCyrillic)) } : {})
     })),
     missing: (model.missing || []).map(m => typeof m === "string" ? toCyrillic(m) : { ...m, label: toCyrillic(m.label) })
   };

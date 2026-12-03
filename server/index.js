@@ -19,7 +19,7 @@ import { casePage } from "./casePage.js";
 import { audit } from "./billing.js";
 import { regionOfForm, REGIONS } from "./regions.js";
 import { loginPage, registerPage, linkPage, accountPage, adminPage, applyPage, forbiddenPage } from "./accountPages.js";
-import { counterparties, activity, importRecords } from "./company.js";
+import { counterparties, activity, importRecords, SECTION, healthChecks } from "./company.js";
 import { companyCtx, dashboard, listRecords, getRecord, createRecord, updateRecord, actRecord, saveRequisites, fillTemplate, letterhead, toCsv, toIcs, allActive, KINDS, todayISO } from "./company.js";
 import { companyPage, sectionOf } from "./companyPages.js";
 import { reviewsOf, recentReviews } from "./reviews.js";
@@ -39,6 +39,7 @@ initDb();
 import { securityHeaders, requireJson, rateLimit, sameOrigin, httpsRedirect } from "./security.js";
 import { vAnalyze, vPlan, vDocument } from "./validate.js";
 import { cyrillicModel } from "../public/translit.js";
+import { vFeeDoc, feeModel } from "./feeDocs.js";
 import { domainCardsHTML, examplesHTML, siteNav, siteFooter, a11yDialogHTML } from "../public/shared.js";
 import { makeT, LANGS, HTML_LANG } from "../public/i18n.js";
 import { resolveLang, parseLang, deepCyr, msg, LANG_COOKIE } from "./i18n.js";
@@ -101,6 +102,8 @@ app.post("/api/lawyer/photo", apiLimit, rateLimit({ max: 20, name:"lphoto" }), s
 app.post("/api/cabinet", apiLimit, rateLimit({ max: 120, name:"cab" }), sameOrigin, requireJson, express.json({ limit: "1mb", strict: true }), ...langUser, wrapEarly(putCabinet));
 app.post("/api/team/cabinet", apiLimit, rateLimit({ max: 120, name:"tcab" }), sameOrigin, requireJson, express.json({ limit: "1mb", strict: true }), ...langUser, wrapEarly(putTeamCabinet));
 // Kompaniya: Excel (CSV) importi — 1000 qatorgacha (kattaroq tana)
+// Yurist: dalolatnoma va to‘lov hisobi (qatorlar ko‘p bo‘lishi mumkin — 256 KB tana; hech narsa saqlanmaydi)
+app.post("/api/lawyer/act/:fmt", apiLimit, rateLimit({ max: 30, name:"feedoc" }), sameOrigin, requireJson, express.json({ limit: "256kb", strict: true }), ...langUser, wrapEarly(feeDoc));
 app.post("/api/company/import", apiLimit, rateLimit({ max: 20, name:"cimport" }), sameOrigin, requireJson, express.json({ limit: "1mb", strict: true }), ...langUser, wrapEarly(importRecords));
 app.use("/api", apiLimit, sameOrigin, requireJson, express.json({ limit: "32kb", strict: true }));
 app.use((req, res, next) => { req.lang = resolveLang(req); next(); });
@@ -108,6 +111,15 @@ app.use(attachUser);
 app.use(guard);                       // kirish huquqlari: server/access.js (barcha sahifa va /api yo‘llari)
 
 // Fayl nomi: faqat xavfsiz belgilar (sarlavhaga in’ektsiya bo‘lmasligi uchun)
+async function feeDoc(req, res){
+  const fmt = req.params.fmt;
+  if (fmt !== "docx" && fmt !== "pdf") return res.status(404).json({ error: msg(req.lang, "format") });
+  const lang = parseLang(req.body?.lang) || req.lang, v = vFeeDoc(req.body, req.user?.name);
+  const model = feeModel(v, base(lang)), out = lang === "cyr" ? cyrillicModel(model) : model;
+  const buf = fmt === "docx" ? await toDocx(out) : await toPdf(out);
+  res.set({ "Content-Type": fmt === "docx" ? "application/vnd.openxmlformats-officedocument.wordprocessingml.document" : "application/pdf",
+    "Content-Disposition": `attachment; filename="${safeName(`${v.kind === "act" ? "dalolatnoma" : "hisob"}${v.number ? "-" + v.number : ""}.${fmt}`)}"`, "Cache-Control": "private, no-store" }).send(buf);
+}
 const safeName = s => String(s).replace(/[^A-Za-z0-9._-]/g, "_").slice(0, 120);
 const wrap = fn => (req, res, next) => Promise.resolve(fn(req, res)).catch(next);
 
@@ -392,11 +404,10 @@ app.get("/mavzu", (req, res) => {
 app.get("/kompaniya", (req, res, next) => dbEnabled() ? next() : res.status(503).type("text").send("DB"), bizPage(async a => {
   const ctx = await companyCtx(a.user);
   if (!ctx) return null;
-  const b = sectionOf(a.query.b), K = { shartnomalar: "contract", muddatlar: "deadline", xatlar: "letter", kutubxona: "doc" }[b];
+  const b = sectionOf(a.query.b), K = KINDS.find(k => SECTION[k] === b);
   const dash = await dashboard(ctx.org.id);
-  const nav = { shartnomalar: { n: dash.by.contract.active, alert: dash.by.contract.overdue + dash.by.contract.soon }, muddatlar: { n: dash.by.deadline.active, alert: dash.by.deadline.overdue + dash.by.deadline.soon },
-    xatlar: { n: dash.by.letter.active, alert: dash.by.letter.overdue + dash.by.letter.soon }, kutubxona: { n: dash.by.doc.active, alert: dash.by.doc.overdue + dash.by.doc.soon } };
-  const data = { dash, nav };
+  const nav = Object.fromEntries(KINDS.map(k => [SECTION[k], { n: dash.by[k].active, alert: dash.by[k].overdue + dash.by[k].soon }]));
+  const data = { dash, nav, health: healthChecks(dash, ctx.org, ctx.members.length) };
   if (K){
     data.rows = await listRecords(ctx.org.id, K, { holat: a.query.holat, qidir: a.query.q, muddat: a.query.muddat, assignee: a.query.meniki === "1" ? a.user.id : null });
     if (a.query.id){ const r = await getRecord(ctx.org.id, a.query.id); data.record = r?.kind === K ? r : null; }

@@ -65,6 +65,8 @@ const M = {
   csvEmpty:{ uz:"Faylda sarlavha va kamida bitta qator bo‘lsin.", ru:"В файле нужны заголовок и хотя бы одна строка." },
   csvBig:{ uz:"Bir marta {n} tagacha qator import qilinadi. Faylni bo‘ling.", ru:"За раз можно импортировать до {n} строк. Разделите файл." },
   csvHead:{ uz:"Birinchi qatorda ustun nomlari bo‘lsin (kamida «title» yoki «Nomi»). Namuna uchun avval eksport qilib ko‘ring.", ru:"В первой строке нужны названия столбцов (как минимум «title» или «Nomi»). Для образца сначала сделайте экспорт." },
+  feeRows:{ uz:"Hujjatga kamida bitta xizmat qatorini tanlang.", ru:"Выберите хотя бы одну строку услуг." },
+  feeRowsMax:{ uz:"Bitta hujjatda {n} qatordan ko‘p bo‘lmasin.", ru:"В одном документе не больше {n} строк." },
   csvNone:{ uz:"Birorta qator qabul qilinmadi. Xatolarni tuzatib qayta yuklang.", ru:"Ни одна строка не принята. Исправьте ошибки и загрузите снова." },
   amount:{ uz:"Summani raqam bilan yozing, masalan: 15 000 000 yoki 1250,50.", ru:"Укажите сумму цифрами, например: 15 000 000 или 1250,50." },
   innOrPinfl:{ uz:"STIR 9 ta raqam (yuridik shaxs) yoki JSHSHIR 14 ta raqam (jismoniy shaxs) bo‘lsin.", ru:"ИНН — 9 цифр (юрлицо) или ПИНФЛ — 14 цифр (физлицо)." },
