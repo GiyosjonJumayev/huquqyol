@@ -14,6 +14,7 @@ import { COURTS, kbFor } from "./kb.js";
 import { adminPractice } from "./practice.js";
 import { adminPayment, audit } from "./billing.js";
 import { submitVerdict, reviewDue } from "./docReview.js";
+import { createInvoice } from "./invoices.js";
 
 export { PRICES } from "./billing.js";
 export const COMMISSION_PCT = Number(process.env.COMMISSION_PCT || 10);
@@ -139,6 +140,11 @@ export async function actConsultation(req, res){
   if (act === "reply") return replyReview(req, res);                       // yurist: bahoga javob
   if (act === "message") return postMessage(req, res);                     // «Ish xonasi»: xabar yoki bosqich yangilanishi
   if (act === "verdict") return submitVerdict(req, res);                   // hujjat tekshiruvi: yurist xulosasi
+  if (act === "invoice"){                                                  // yurist hisobi (pul to‘g‘ridan-to‘g‘ri yuristga)
+    const c = await caseFor(req.user, req.params.id);
+    if (!c) throw err("notFound", 404);
+    return createInvoice(req, res, c);
+  }
   // Fuqaro ish paketini istalgan vaqtda qaytarib oladi: ma’lumot bazadan o‘chiriladi, so‘rov o‘zi qoladi
   if (act === "withdraw"){
     const id = int(req.params.id, 1e12);
@@ -184,10 +190,12 @@ export async function actConsultation(req, res){
 export async function consultationsFor(user){
   const lawyer = await one("select id, status from lawyer_profiles where user_id = $1", [user.id]);
   const asCitizen = (await q(`select c.*, (c.case_data is not null) as has_case, p.name as lawyer_name, p.phone as lawyer_phone, p.email as lawyer_email,
-    rv.rating, rv.text as review_text, rv.reply as review_reply from consultations c
+    rv.rating, rv.text as review_text, rv.reply as review_reply,
+    (select count(*)::int from invoices i where i.consultation_id = c.id and i.status in ('sent','claimed')) as inv_open from consultations c
     join lawyer_profiles p on p.id = c.lawyer_id left join reviews rv on rv.consultation_id = c.id where c.citizen_id = $1 order by c.created_at desc limit 100`, [user.id])).rows;
   const asLawyer = lawyer ? (await q(`select c.*, (c.case_data is not null) as has_case, u.name as citizen_name, u.phone as citizen_phone, u.email as citizen_email,
-    rv.rating, rv.text as review_text, rv.reply as review_reply, rv.hidden as review_hidden from consultations c
+    rv.rating, rv.text as review_text, rv.reply as review_reply, rv.hidden as review_hidden,
+    (select count(*)::int from invoices i where i.consultation_id = c.id and i.status in ('sent','claimed')) as inv_open from consultations c
     join users u on u.id = c.citizen_id left join reviews rv on rv.consultation_id = c.id where c.lawyer_id = $1 order by c.created_at desc limit 200`, [lawyer.id])).rows : [];
   const unread = await unreadFor(user.id);
   for (const c of [...asCitizen, ...asLawyer]) c.unread = unread.get(Number(c.id)) || 0;

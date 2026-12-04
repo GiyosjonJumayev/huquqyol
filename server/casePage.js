@@ -84,6 +84,31 @@ const T = {
   rvGiven: ["Xulosa berilgan: {d}", "Заключение дано: {d}"], rvNoItems: ["Alohida kamchilik ko‘rsatilmagan.", "Отдельных замечаний нет."],
   rvDisclaimer: ["Bu xulosa — yuristning shaxsiy fikri. HuquqYo‘l uni tekshirmaydi; muddat va normalarni rasmiy manbada (lex.uz) tekshiring.", "Это мнение юриста. HuquqYo‘l его не проверяет; сроки и нормы сверяйте с официальным источником (lex.uz)."],
   rvCaseGone: ["Fuqaro ish ma’lumotlarini qaytarib oldi — xulosani ish xonasida yozishingiz mumkin.", "Гражданин отозвал данные дела — заключение можно обсудить в комнате дела."],
+  // Yurist hisoblari (v4.9)
+  inv: ["Hisoblar va to‘lov", "Счета и оплата"],
+  invLead: ["Pul to‘g‘ridan-to‘g‘ri yuristning hisobiga tushadi. HuquqYo‘l to‘lovni qabul qilmaydi, ushlamaydi va qaytarmaydi — u faqat hisob va uning holatini saqlaydi.", "Деньги поступают напрямую на счёт юриста. HuquqYo‘l не принимает, не удерживает и не возвращает платежи — только хранит счёт и его статус."],
+  invNone: ["Hali hisob yo‘q.", "Счетов пока нет."],
+  i_sent: ["To‘lanmagan", "Не оплачен"], i_claimed: ["To‘lov tekshirilmoqda", "Оплата проверяется"], i_paid: ["To‘langan", "Оплачен"], i_cancelled: ["Bekor qilingan", "Отменён"],
+  invNo: ["Hisob №{n}", "Счёт №{n}"], invDue: ["To‘lov muddati: {d}", "Оплатить до: {d}"], invTotal: ["Jami", "Итого"],
+  invPayme: ["Payme orqali to‘lash", "Оплатить через Payme"], invClick: ["Click orqali to‘lash", "Оплатить через Click"],
+  invExt: ["(yuristning to‘lov sahifasi, yangi oynada)", "(страница оплаты юриста, в новом окне)"],
+  invBank: ["Bank o‘tkazmasi", "Банковский перевод"], invHolder: ["Oluvchi", "Получатель"], invAcc: ["Hisob raqami", "Номер счёта"],
+  invPurpose: ["To‘lov maqsadi", "Назначение платежа"], invPurposeV: ["Hisob №{n} bo‘yicha yuridik xizmat uchun", "За юридические услуги по счёту №{n}"],
+  invClaim: ["To‘ladim", "Я оплатил(а)"], invHow: ["Qanday to‘ladingiz?", "Как вы оплатили?"],
+  m_payme: ["Payme", "Payme"], m_click: ["Click", "Click"], m_bank: ["Bank o‘tkazmasi", "Банковский перевод"], m_cash: ["Naqd (yuristga)", "Наличными (юристу)"],
+  invClaimNote: ["Izoh (ixtiyoriy): chek raqami yoki vaqti", "Комментарий (необязательно): номер чека или время"],
+  invClaimHint: ["Avval to‘lang, so‘ng shu tugmani bosing — yurist pul tushganini tekshirib tasdiqlaydi.", "Сначала оплатите, затем нажмите кнопку — юрист проверит поступление и подтвердит."],
+  invWait: ["Siz {m} orqali to‘laganingizni bildirdingiz. Yurist tasdiqlashi kutilmoqda.", "Вы сообщили об оплате через {m}. Ожидается подтверждение юриста."],
+  invClaimedL: ["Fuqaro {m} orqali to‘laganini bildirdi{note}. Hisobingizni tekshiring.", "Гражданин сообщил об оплате через {m}{note}. Проверьте свой счёт."],
+  invConfirm: ["Pul tushdi — tasdiqlayman", "Деньги поступили — подтверждаю"], invGotCash: ["To‘lovni oldim (naqd / bank)", "Оплату получил(а) (наличные / банк)"],
+  invReject: ["Pul tushmadi", "Деньги не поступили"], invRejectNote: ["Fuqaroga izoh", "Комментарий гражданину"],
+  invCancel: ["Hisobni bekor qilish", "Отменить счёт"], invRejected: ["Yurist to‘lovni topmadi: {r}", "Юрист не нашёл оплату: {r}"],
+  invPaidAt: ["To‘langan: {d} · {m}", "Оплачено: {d} · {m}"], invDl: ["Hisob:", "Счёт:"],
+  invNew: ["Yangi hisob yuborish", "Выставить новый счёт"], invTitle: ["Hisob nomi", "Название счёта"], invTitlePh: ["masalan: sudda vakillik, 1-bosqich", "например: представительство в суде, 1 этап"],
+  invName: ["Xizmat", "Услуга"], invQty: ["Soni", "Кол-во"], invPrice: ["Narxi, so‘m", "Цена, сум"], invDueL: ["To‘lov muddati (ixtiyoriy)", "Срок оплаты (необязательно)"],
+  invNoteL: ["Izoh fuqaroga (ixtiyoriy)", "Комментарий гражданину (необязательно)"], invSend: ["Hisobni yuborish", "Отправить счёт"],
+  invNeedPayout: ["Hisob yuborish uchun avval profilingizda to‘lov rekvizitlarini kiriting.", "Чтобы выставить счёт, сначала укажите платёжные реквизиты в профиле."], invToProfile: ["Rekvizitlarni kiritish", "Указать реквизиты"],
+  invSum: ["Summa serverda qatorlardan hisoblanadi. Platforma komissiyasi bu hisobdan olinmaydi.", "Сумма считается на сервере по строкам. Комиссия платформы с этого счёта не берётся."],
   track: ["Ish bosqichlari", "Этапы дела"], tr_requested: ["So‘rov", "Запрос"], tr_offered: ["Narx taklifi", "Предложение цены"], tr_agreed: ["Kelishuv", "Договорённость"], tr_completed: ["Bajarildi", "Выполнено"]
 };
 const L = lang => (k, v = {}) => { const s = (T[k] || [k, k])[lang === "ru" ? 1 : 0].replace(/\{(\w+)\}/g, (_, x) => v[x] ?? ""); return lang === "cyr" ? toCyrillic(s) : s; };
@@ -134,6 +159,71 @@ function reviewBox(t, lang, c){
   } else return "";
   return `<section class="card rvbox" id="xulosa" aria-labelledby="rvH">${head}${body}</section>`;
 }
+
+// Yurist hisoblari: pul yuristning o‘z Payme / Click / bank hisobiga; sayt faqat holatni yuritadi (server/invoices.js)
+function invoiceBox(t, lang, c, invoices, payout){
+  const open = ["agreed", "completed"].includes(c.status);
+  if (!open && !invoices.length) return "";
+  const base = lang === "ru" ? "ru" : "uz", cy = x => lang === "cyr" ? toCyrillic(String(x ?? "")) : String(x ?? "");
+  const day = x => cy(fmtDate(x instanceof Date ? x : new Date(String(x).slice(0, 10) + "T00:00:00"), base));
+  const sum = n => fmtMoney(Number(n), lang), m = k => t("m_" + k);
+  const card = i => {
+    const p = i.payout || {}, tagCls = i.status === "paid" ? "ok" : i.status === "claimed" ? "warn" : i.status === "cancelled" ? "" : "alert";
+    const rows = i.items.map(x => `<tr><td>${esc(x.name)}</td><td class="numc">${x.qty}</td><td class="numc">${esc(sum(x.price))}</td><td class="numc">${esc(sum(x.qty * x.price))}</td></tr>`).join("");
+    let act = "";
+    if (c.side === "citizen" && i.status === "sent"){
+      const links = [p.payme && `<a class="btn primary" href="${esc(p.payme)}" target="_blank" rel="noopener noreferrer nofollow">${esc(t("invPayme"))} ↗<span class="sr"> ${esc(t("invExt"))}</span></a>`,
+        p.click && `<a class="btn primary" href="${esc(p.click)}" target="_blank" rel="noopener noreferrer nofollow">${esc(t("invClick"))} ↗<span class="sr"> ${esc(t("invExt"))}</span></a>`].filter(Boolean).join("");
+      const bank = p.account ? `<details class="invbank"><summary>${esc(t("invBank"))}</summary><dl class="casefields">
+        <div><dt>${esc(t("invHolder"))}</dt><dd>${esc(p.holder || "")}${p.inn ? ` · STIR ${esc(p.inn)}` : ""}</dd></div>
+        <div><dt>${esc(t("invAcc"))}</dt><dd class="mono">${esc(p.account)}${p.bank ? ` · ${esc(p.bank)}` : ""}${p.mfo ? ` · MFO ${esc(p.mfo)}` : ""}</dd></div>
+        <div><dt>${esc(t("invPurpose"))}</dt><dd>${esc(t("invPurposeV", { n: i.number }))}</dd></div></dl></details>` : "";
+      const methods = PAY.filter(k => k === "cash" || (k === "bank" ? p.account : p[k]));
+      act = `${i.reject_note ? `<p class="note warn" role="note">${esc(t("invRejected", { r: i.reject_note }))}</p>` : ""}
+        ${links ? `<p class="rowbtn">${links}</p>` : ""}${bank}
+        <form class="kform invclaim" data-api="/api/invoices/${i.id}/claim" novalidate><p class="small muted">${esc(t("invClaimHint"))}</p>
+          <div class="grid2"><div class="field"><label for="im${i.id}">${esc(t("invHow"))}</label><select id="im${i.id}" name="method" required><option value="">—</option>${methods.map(k => `<option value="${k}">${esc(m(k))}</option>`).join("")}</select></div>
+          <div class="field"><label for="in${i.id}">${esc(t("invClaimNote"))}</label><input id="in${i.id}" name="note" maxlength="300"></div></div>
+          <p><button class="btn primary" type="submit">${esc(t("invClaim"))}</button></p><p class="err" data-err role="alert" hidden></p></form>`;
+    } else if (c.side === "citizen" && i.status === "claimed") act = `<p>${esc(t("invWait", { m: m(i.method) }))}</p>`;
+    else if (c.side === "lawyer" && ["sent", "claimed"].includes(i.status)){
+      act = `${i.status === "claimed" ? `<p><b>${esc(t("invClaimedL", { m: m(i.method), note: i.claim_note ? ` (${i.claim_note})` : "" }))}</b></p>` : ""}
+        <p class="rowbtn"><button class="btn primary" type="button" data-post="/api/invoices/${i.id}/confirm" data-confirm>${esc(t(i.status === "claimed" ? "invConfirm" : "invGotCash"))}</button>
+          <button class="btn ghost danger-o" type="button" data-post="/api/invoices/${i.id}/cancel" data-confirm>${esc(t("invCancel"))}</button></p><p class="err" data-err hidden></p>
+        ${i.status === "claimed" ? `<form class="kform inline" data-api="/api/invoices/${i.id}/reject" novalidate><div class="field"><label for="ir${i.id}">${esc(t("invRejectNote"))}</label><input id="ir${i.id}" name="note" maxlength="300" required></div>
+          <button class="btn ghost" type="submit">${esc(t("invReject"))}</button><p class="err" data-err role="alert" hidden></p></form>` : ""}`;
+    }
+    if (i.status === "paid") act = `<p class="small">${esc(t("invPaidAt", { d: day(new Date(i.paid_at)), m: m(i.method || "cash") }))}</p>` + act;
+    return `<li class="card inv st-${i.status}"><div class="invhead"><h3>${esc(t("invNo", { n: i.number }))} · ${esc(i.title)}</h3><span class="tag ${tagCls}">${esc(t("i_" + i.status))}</span></div>
+      <div class="tscroll" tabindex="0"><table class="invtable"><thead><tr><th scope="col">${esc(t("invName"))}</th><th scope="col" class="numc">${esc(t("invQty"))}</th><th scope="col" class="numc">${esc(t("invPrice"))}</th><th scope="col" class="numc">${esc(t("invTotal"))}</th></tr></thead>
+      <tbody>${rows}</tbody><tfoot><tr><th scope="row" colspan="3">${esc(t("invTotal"))}</th><td class="numc"><b>${esc(sum(i.amount))}</b></td></tr></tfoot></table></div>
+      ${i.due_date && ["sent", "claimed"].includes(i.status) ? `<p class="small"><b>${esc(t("invDue", { d: day(i.due_date) }))}</b></p>` : ""}
+      ${i.note ? `<p class="pre small">${esc(i.note)}</p>` : ""}
+      ${act}
+      <p class="rowbtn small"><span>${esc(t("invDl"))}</span><a class="btn ghost sm" href="/hisob/hisobvaraq/${i.id}/pdf" download>PDF</a><a class="btn ghost sm" href="/hisob/hisobvaraq/${i.id}/docx" download>Word</a></p></li>`;
+  };
+  let form = "";
+  if (c.side === "lawyer" && open){
+    if (!payout) form = `<p class="note warn" role="note">${esc(t("invNeedPayout"))} <a href="/hisob/profil#tolov">${esc(t("invToProfile"))}</a></p>`;
+    else {
+      const rows = [0, 1, 2].map(k => `<tr><td><input name="items[${k}][name]" maxlength="200" aria-label="${esc(t("invName"))} ${k + 1}"></td>
+        <td><input name="items[${k}][qty]" inputmode="numeric" maxlength="4" value="1" aria-label="${esc(t("invQty"))} ${k + 1}"></td>
+        <td><input name="items[${k}][price]" inputmode="numeric" maxlength="14" aria-label="${esc(t("invPrice"))} ${k + 1}"></td></tr>`).join("");
+      form = `<details class="invnew"${invoices.length ? "" : " open"}><summary>${esc(t("invNew"))}</summary>
+        <form class="kform" data-api="/api/consultations/${c.id}/invoice" novalidate>
+          <div class="field"><label for="iv_t">${esc(t("invTitle"))}</label><input id="iv_t" name="title" maxlength="200" required placeholder="${esc(t("invTitlePh"))}"></div>
+          <div class="tscroll" tabindex="0"><table class="rvtable invrows"><thead><tr><th scope="col">${esc(t("invName"))}</th><th scope="col">${esc(t("invQty"))}</th><th scope="col">${esc(t("invPrice"))}</th></tr></thead><tbody>${rows}</tbody></table></div>
+          <div class="grid2"><div class="field"><label for="iv_d">${esc(t("invDueL"))}</label><input id="iv_d" name="due_date" type="date"></div>
+          <div class="field"><label for="iv_n">${esc(t("invNoteL"))}</label><input id="iv_n" name="note" maxlength="500"></div></div>
+          <p class="small muted">${esc(t("invSum"))}</p>
+          <p><button class="btn primary" type="submit">${esc(t("invSend"))}</button></p><p class="err" data-err role="alert" hidden></p></form></details>`;
+    }
+  }
+  return `<section class="card invbox" id="tolov" aria-labelledby="invH"><h2 class="sec2" id="invH">💳 ${esc(t("inv"))}</h2>
+    <p class="small muted">${esc(t("invLead"))}</p>
+    ${invoices.length ? `<ul class="invlist">${invoices.map(card).join("")}</ul>` : `<p class="empty">${esc(t("invNone"))}</p>`}${form}</section>`;
+}
+const PAY = ["payme", "click", "bank", "cash"];
 
 /** Ish holati: So‘rov → Narx taklifi → Kelishuv → Bajarildi (rad etilgan / bekor qilingan — alohida belgi). */
 function tracker(t, c){
@@ -195,7 +285,7 @@ function esignBox(t, lang, c, sigs){
     </dialog><script type="application/json" id="esign-cfg">${cfg}</script></section>`;
 }
 
-export function casePage({ lang, cssHref, fs, user, accHref, c, messages = [], signatures = [] }){
+export function casePage({ lang, cssHref, fs, user, accHref, c, messages = [], signatures = [], invoices = [], payout = false }){
   const t = L(lang), base = lang === "ru" ? "ru" : "uz", kb = kbFor(base), cy = x => lang === "cyr" ? toCyrillic(String(x ?? "")) : String(x ?? "");
   const sc = c.scenario && kb.SCENARIO_BY_ID[c.scenario];
   const title = sc ? cy(sc.title) : `№ ${c.id}`;
@@ -211,7 +301,7 @@ export function casePage({ lang, cssHref, fs, user, accHref, c, messages = [], s
 
   if (!c.case_data || !sc){
     return page({ lang, cssHref, fs, user, accHref, path: `/hisob/ish/${c.id}`, title: t("title", { t: title }), desc: "",
-      body: `<div class="casepage">${head}${reviewBox(t, lang, c)}${room(t, lang, c, messages, user)}${c.case_withdrawn_at ? `<p class="note warn" role="note">${esc(t("withdrawn"))}</p>` : ""}</div>` });
+      body: `<div class="casepage">${head}${reviewBox(t, lang, c)}${invoiceBox(t, lang, c, invoices, payout)}${room(t, lang, c, messages, user)}${c.case_withdrawn_at ? `<p class="note warn" role="note">${esc(t("withdrawn"))}</p>` : ""}</div>` });
   }
   const d = c.case_data;
   const p = buildPlan({ scenario: d.scenario, triggerDate: d.triggerDate || undefined, form: d.form || {}, lang: base });
@@ -240,6 +330,7 @@ export function casePage({ lang, cssHref, fs, user, accHref, c, messages = [], s
   return page({ lang, cssHref, fs, user, accHref, path: `/hisob/ish/${c.id}`, title: t("title", { t: title }), desc: "", body: `
     <div class="casepage">${head}
       ${reviewBox(t, lang, c)}
+      ${invoiceBox(t, lang, c, invoices, payout)}
       ${room(t, lang, c, messages, user)}
       <div class="casegrid">${deadline}${doc}</div>
       ${esignBox(t, lang, c, signatures)}

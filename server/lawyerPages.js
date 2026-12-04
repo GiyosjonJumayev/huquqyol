@@ -47,6 +47,11 @@ const T = {
   sAbout: ["Tajriba va malaka", "Опыт и квалификация"], about: ["O‘zingiz haqida", "О себе"], education: ["Ta’lim, malaka oshirish", "Образование, повышение квалификации"], achievements: ["Yutuqlar, muhim ishlar, a’zoliklar", "Достижения, важные дела, членства"],
   sAreas: ["Faoliyat sohalari", "Сферы практики"], sFormat: ["Xizmat shakli va tillar", "Формат и языки"],
   online: ["Onlayn", "Онлайн"], office: ["Ofisda", "В офисе"], l_uz: ["O‘zbek", "Узбекский"], l_ru: ["Rus", "Русский"], l_en: ["Ingliz", "Английский"],
+  sPayout: ["To‘lov rekvizitlari (hisoblar uchun)", "Платёжные реквизиты (для счетов)"],
+  poLead: ["Fuqaro hisobingizni shu yerga to‘laydi — pul to‘g‘ridan-to‘g‘ri sizga tushadi, HuquqYo‘l uni ushlamaydi. Rekvizitlar katalogda ko‘rinmaydi: faqat siz yuborgan hisobda chiqadi. Payme yoki Click to‘lov havolasini o‘z biznes kabinetingizdan oling.", "Гражданин оплачивает ваш счёт сюда — деньги поступают напрямую вам, HuquqYo‘l их не удерживает. Реквизиты не видны в каталоге: только в выставленном вами счёте. Ссылку Payme или Click возьмите в своём бизнес-кабинете."],
+  poPayme: ["Payme to‘lov havolasi", "Ссылка оплаты Payme"], poClick: ["Click to‘lov havolasi", "Ссылка оплаты Click"],
+  poHolder: ["Hisob egasi (F.I.Sh. yoki YaTT / firma)", "Владелец счёта (ФИО или ИП / фирма)"], poBank: ["Bank", "Банк"],
+  poAccount: ["Hisob raqami (20 raqam)", "Номер счёта (20 цифр)"], poMfo: ["MFO", "МФО"], poInn: ["STIR (ixtiyoriy)", "ИНН (необязательно)"],
   sReview: ["Hujjat tekshiruvi (qat’iy narx)", "Проверка документа (фиксированная цена)"],
   rvLead: ["Fuqaro HuquqYo‘lda tayyorlagan reja va arizasini yuboradi; siz uni o‘qib, «nimani tuzatish kerak» degan yozma xulosa berasiz. Narx va muddat oldindan ko‘rinadi — savdolashuv yo‘q. Narxni bo‘sh qoldirsangiz, xizmat o‘chiq.", "Гражданин присылает план и заявление из HuquqYo‘l; вы читаете и даёте письменное заключение «что исправить». Цена и срок видны заранее — без торга. Пустая цена — услуга выключена."],
   rvPrice: ["Narx, so‘m", "Цена, сум"], rvDays: ["Muddat (ish kunlari)", "Срок (рабочих дней)"], rvDaysHint: ["Fuqaro rozi bo‘lgan kundan boshlab, dushanba–juma, bayramlarsiz.", "С дня согласия гражданина, пн–пт, без праздников."],
@@ -177,6 +182,14 @@ export function profileEditPage({ lang, cssHref, fs, user, accHref, profile, cou
       <fieldset class="card"><legend>${esc(t("sServices"))}</legend>
         <div class="tscroll" tabindex="0"><table class="svcedit"><thead><tr><th scope="col">${esc(t("svcName"))}</th><th scope="col">${esc(t("svcMin"))}</th><th scope="col">${esc(t("svcFmt"))}</th><th scope="col">${esc(t("svcPrice"))}</th><th scope="col">${esc(t("svcFrom"))}</th></tr></thead><tbody>${svcRows}</tbody></table></div>
         <p class="hint">${esc(t("svcHint"))}</p></fieldset>
+      <fieldset class="card" id="tolov"><legend>${esc(t("sPayout"))}</legend><p class="hint">${esc(t("poLead"))}</p><div class="grid2">
+        ${field("p_payPayme", t("poPayme"), inp("payPayme", p.payout?.payme, 'type="url" maxlength="300" placeholder="https://payme.uz/…" autocomplete="off"'))}
+        ${field("p_payClick", t("poClick"), inp("payClick", p.payout?.click, 'type="url" maxlength="300" placeholder="https://my.click.uz/…" autocomplete="off"'))}
+        ${field("p_payHolder", t("poHolder"), inp("payHolder", p.payout?.holder, 'maxlength="160" autocomplete="off"'))}
+        ${field("p_payBank", t("poBank"), inp("payBank", p.payout?.bank, 'maxlength="120" autocomplete="off"'))}
+        ${field("p_payAccount", t("poAccount"), inp("payAccount", p.payout?.account, 'inputmode="numeric" maxlength="24" autocomplete="off"'))}
+        ${field("p_payMfo", t("poMfo"), inp("payMfo", p.payout?.mfo, 'inputmode="numeric" maxlength="5" autocomplete="off"'))}
+        ${field("p_payInn", t("poInn"), inp("payInn", p.payout?.inn, 'inputmode="numeric" maxlength="9" autocomplete="off"'))}</div></fieldset>
       <fieldset class="card" id="tekshiruv"><legend>${esc(t("sReview"))}</legend><p class="hint">${esc(t("rvLead"))}</p><div class="grid2">
         ${field("p_reviewPrice", t("rvPrice"), inp("reviewPrice", p.review_price || "", 'inputmode="numeric" maxlength="12" placeholder="150000"'))}
         ${field("p_reviewDays", t("rvDays"), sel("reviewDays", Array.from({ length: 10 }, (_, i) => [String(i + 1), String(i + 1)]), String(p.review_days || 3)), t("rvDaysHint"))}</div></fieldset>

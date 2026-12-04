@@ -31,6 +31,7 @@ const T = {
   pl_pro: ["Yurist Pro", "Юрист Pro"], pl_firma: ["Firma", "Фирма"], pl_biznes: ["Kompaniya", "Компания"], pl_org: ["Tashkilot", "Организация"],
   payNote: ["To‘lov tizimi ulanmaguncha hisob-faktura bo‘yicha to‘lanadi; to‘lov tasdiqlangach obuna 30 kunga faollashadi.", "Пока платёжная система не подключена, оплата по счёту; после подтверждения подписка активна 30 дней."],
   myCons: ["Mening so‘rovlarim va kelishuvlarim", "Мои запросы и договорённости"],
+  invOpen: ["to‘lanmagan hisob: {n}", "неоплаченных счетов: {n}"],
   rvKind: ["Hujjat tekshiruvi", "Проверка документа"], rvDue: ["xulosa {d} gacha", "заключение до {d}"], rvWrite: ["Xulosa yozish", "Написать заключение"],
   rvRead: ["Xulosani o‘qish", "Прочитать заключение"], rvFixed: ["qat’iy narx", "фиксированная цена"],
   roomOpen: ["Ish xonasi", "Комната дела"], unread: ["o‘qilmagan xabar", "непрочитанных"], caseAttached: ["reja va ariza biriktirilgan", "план и заявление приложены"], caseOpen: ["Reja va ariza (ish)", "План и заявление (дело)"], caseGone: ["Ish ma’lumotlari o‘chirilgan.", "Данные дела удалены."], noCons: ["Hali so‘rov yo‘q. Katalogdan yurist tanlang.", "Запросов пока нет. Выберите юриста в каталоге."],
@@ -269,7 +270,8 @@ const consRow = (c, lang, side) => {
   const showContacts = ["agreed", "completed"].includes(c.status) || side === "citizen";
   const rv = c.kind === "review" ? ` <span class="tag rv">📄 ${esc(t("rvKind"))}</span>${c.review_due && c.status === "agreed" ? ` <span class="small muted">· ${esc(t("rvDue", { d: date(c.review_due, lang) }))}</span>` : ""}` : "";
   if (c.kind === "review" && c.status === "completed" && c.review) actions = `<a class="btn primary" href="/hisob/ish/${c.id}#xulosa">${esc(t("rvRead"))}</a>`;
-  return `<li class="cons st-${c.status}"><div><span class="tag">${esc(t("c_" + c.status))}</span>${rv} <b>${esc(who)}</b> · ${esc(date(c.created_at, lang))}
+  const inv = c.inv_open ? ` <a class="tag inv" href="/hisob/ish/${c.id}#tolov">💳 ${esc(t("invOpen", { n: c.inv_open }))}</a>` : "";
+  return `<li class="cons st-${c.status}"><div><span class="tag">${esc(t("c_" + c.status))}</span>${rv}${inv} <b>${esc(who)}</b> · ${esc(date(c.created_at, lang))}
       ${sc ? `<br><span class="muted">${esc(lang === "cyr" ? toCyrillic(sc.title) : sc.title)}</span>` : ""}
       ${c.message && c.message !== "—" ? `<p class="pre">${esc(c.message)}</p>` : ""}
       <p class="rowbtn"><a class="btn ${c.unread ? "primary" : "ghost"} sm" href="/hisob/ish/${c.id}#xabarlar">💬 ${esc(t("roomOpen"))}${c.unread ? ` <span class="cnt alert">${c.unread}<span class="sr"> — ${esc(t("unread"))}</span></span>` : ""}</a>

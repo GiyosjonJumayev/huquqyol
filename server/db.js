@@ -261,7 +261,21 @@ const MIGRATIONS = [
   // v4.8: «Hujjatni yurist ko‘rib chiqsin» — belgilangan narx va muddat (ish kunlari), xulosa
   `alter table lawyer_profiles add column review_price bigint, add column review_days int;
    alter table consultations add column kind text not null default 'consult' check (kind in ('consult','review')),
-     add column review_days int, add column review_due date, add column review jsonb;`
+     add column review_days int, add column review_due date, add column review jsonb;`,
+  // v4.9: yurist hisoblari — pul to‘g‘ridan-to‘g‘ri yuristga (rekvizitlar profilda, hisobda nusxasi)
+  `alter table lawyer_profiles add column payout jsonb;
+   create table invoices(
+     id bigserial primary key,
+     consultation_id bigint not null references consultations(id) on delete cascade,
+     lawyer_user bigint references users(id) on delete set null,
+     citizen_id bigint references users(id) on delete set null,
+     number text not null, title text not null, items jsonb not null,
+     amount bigint not null check (amount > 0), due_date date, note text, payout jsonb not null,
+     status text not null default 'sent' check (status in ('sent','claimed','paid','cancelled')),
+     method text check (method in ('payme','click','bank','cash')), claim_note text, reject_note text,
+     claimed_at timestamptz, paid_at timestamptz, cancelled_at timestamptz,
+     created_at timestamptz not null default now());
+   create index invoices_c on invoices(consultation_id);`
 ];
 
 let pool = null;

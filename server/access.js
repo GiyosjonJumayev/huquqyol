@@ -41,7 +41,8 @@ export const PAGES = [
   { path: "/hisob",            roles: ["citizen", "lawyer", "org", "moderator"] },   // hujjatlar, kelishuvlar, obunalar; tashkilot hisobi
   { path: "/yurist-bolish",    roles: ["citizen"] },                                 // «Yurist bo‘lish» arizasi (profil muharriridan alohida)
   { path: "/hisob/ish/:id",    roles: ["citizen", "lawyer", "org"] },               // yuristga yuborilgan ish — faqat ikki ishtirokchi (handler ichida)
-  { path: "/hisob/ish/:id/:fmt", roles: ["citizen", "lawyer", "org"] },             // ish arizasi DOCX / PDF
+  { path: "/hisob/ish/:id/:fmt", roles: ["citizen", "lawyer", "org"] },
+  { path: "/hisob/hisobvaraq/:id/:fmt", roles: ["citizen", "lawyer", "org"] },        // yurist hisobi PDF / Word — faqat ikki tomon             // ish arizasi DOCX / PDF
   { path: "/hisob/profil",     roles: ["lawyer"] },
   { path: "/hisob/statistika", roles: ["lawyer"], need: "pro" },
   { path: "/kabinet",          roles: ["lawyer", "org"], need: "pro" },
@@ -73,6 +74,7 @@ export const API = [
   { method: "POST", path: "/api/consultations",          roles: ["citizen", "lawyer", "org"] },
   { method: "POST", path: "/api/consultations/:id/:act", roles: ["citizen", "lawyer", "org"] },   // egasi — handler ichida tekshiriladi
   { method: "GET",  path: "/api/consultations/:id/messages", roles: ["citizen", "lawyer", "org"] }, // «Ish xonasi»: faqat ikki ishtirokchi (handler ichida)
+  { method: "POST", path: "/api/invoices/:id/:act",      roles: ["citizen", "lawyer", "org"] },   // yurist hisobi: faqat ikki tomon (handler ichida)
   { method: "GET",  path: "/api/esign/case/:id",         roles: ["citizen", "lawyer", "org"] },   // E-IMZO: imzolanadigan matn — faqat ikki ishtirokchi
   { method: "POST", path: "/api/esign/case/:id",         roles: ["citizen", "lawyer", "org"] },
   { method: "POST", path: "/api/lawyers/apply",          roles: ["citizen"] },

@@ -1,5 +1,17 @@
 # O‘zgarishlar tarixi
 
+## 4.9.0 — 2026-12-05 · Yurist hisobini onlayn to‘lash (pul to‘g‘ridan-to‘g‘ri yuristga)
+- **Yurist rekvizitlari** (`/hisob/profil#tolov`): Payme va Click to‘lov havolasi (faqat `https://` va rasmiy domenlar: payme.uz / paycom.uz / click.uz),
+  bank hisobi (20 raqam), MFO, STIR. Katalogda ko‘rinmaydi — faqat yuborilgan hisobda.
+- **Hisob yuborish** (ish sahifasi, «Hisoblar va to‘lov»): kelishuv tuzilgan yoki bajarilgan ishda; 10 tagacha xizmat qatori, summa serverda hisoblanadi,
+  ixtiyoriy muddat va izoh. Bitta ishda 5 tagacha ochiq hisob; raqam «ish-tartib» (masalan, 12-1).
+- **Fuqaro:** «Payme orqali to‘lash ↗» / «Click orqali to‘lash ↗» (yuristning sahifasi, yangi oynada), bank rekvizitlari va to‘lov maqsadi,
+  so‘ng «To‘ladim» (usul + chek raqami). «Hisobim»da «💳 to‘lanmagan hisob» belgisi.
+- **Yurist:** «Pul tushdi — tasdiqlayman», «Pul tushmadi» (sabab bilan, fuqaroga xat) yoki «Hisobni bekor qilish»; naqd/bank olinganini o‘zi belgilashi mumkin.
+- Hisob PDF / Word — to‘langanidan keyin «To‘langan» qatori bilan (chek o‘rnida). Xatlar: yangi hisob, to‘lov bildirildi, tasdiqlandi, topilmadi.
+- **Pul HuquqYo‘l orqali o‘tmaydi:** platforma to‘lov agenti emas, pulni ushlamaydi va qaytarmaydi; bu hisoblardan komissiya olinmaydi. Har bir amal audit jurnalida.
+- Maxfiylik siyosatiga hisob va yurist xulosasi haqida jumla qo‘shildi.
+
 ## 4.8.0 — 2026-12-04 · «Hujjatni yurist ko‘rib chiqsin» (qat’iy narx)
 - **Yurist profilida yangi xizmat:** hujjat tekshiruvi — narx va muddat (1–10 ish kuni) oldindan belgilanadi, savdolashuv yo‘q.
   Katalogda belgi va «Xizmat: hujjat tekshiruvi» filtri, profilda xizmatlar jadvalining birinchi qatori.

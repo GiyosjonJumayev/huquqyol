@@ -16,6 +16,7 @@ import { clean } from "./validate.js";
 import { accessMiddleware, HOME, navFor, roleOf } from "./access.js";
 import { approvedLawyers, recordView, applyToDb, requestConsultation, actConsultation, consultationsFor, adminAct, adminStats, photoQueue, platformStats, caseFor } from "./market.js";
 import { casePage, verifyPage } from "./casePage.js";
+import { actInvoice, invoicesOf, invoiceFor, invoiceDoc } from "./invoices.js";
 import { audit } from "./billing.js";
 import { regionOfForm, REGIONS } from "./regions.js";
 import { loginPage, registerPage, linkPage, accountPage, adminPage, applyPage, forbiddenPage } from "./accountPages.js";
@@ -243,6 +244,7 @@ app.get("/api/consultations/:id/messages", needDb, wrap(getMessages));
 app.post("/api/subscriptions", needDb, rateLimit({ max: Number(process.env.AUTH_RATE || 10) * 2, name:"sub" }), wrap(subscribe));
 app.post("/api/consultations", needDb, rateLimit({ max: 10, name:"cons" }), wrap(requestConsultation));
 app.post("/api/consultations/:id/:act", needDb, rateLimit({ max: 60, name:"consact" }), wrap(actConsultation));
+app.post("/api/invoices/:id/:act", needDb, rateLimit({ max: 30, name:"invact" }), wrap(actInvoice));
 // Admin amallari
 app.post("/api/admin/:kind/:id/:act", needDb, wrap(adminAct));
 // Kompaniya ish joyi (yozish — obuna bilan: server/access.js need:"pro")
@@ -383,8 +385,25 @@ app.get("/hisob/ish/:id", (req, res, next) => dbEnabled() ? next() : res.status(
   if (c.side === "lawyer" && c.case_data) await audit(q, { userId: a.user.id, action: "case.view", target: `consultation:${c.id}`, ip: a.req.ip });
   const messages = await messagesOf(c.id, a.user.id);
   if (messages.some(m => !m.mine && !m.read)) await markRead(c.id, a.user.id);
-  return casePage({ ...a, c, messages, signatures: await signaturesFor(c, a.user.id) });
+  const invoices = await invoicesOf(c.id);
+  const payout = c.side === "lawyer" ? !!(await one("select payout is not null as ok from lawyer_profiles where id = $1", [c.lawyer_id]))?.ok : false;
+  return casePage({ ...a, c, messages, signatures: await signaturesFor(c, a.user.id), invoices, payout });
 }));
+// Yurist hisobi (PDF / Word): to‘langanidan keyin «To‘langan» qatori bilan — chek o‘rnida
+app.get("/hisob/hisobvaraq/:id/:fmt", (req, res, next) => (async () => {
+  const fmt = req.params.fmt;
+  if (!dbEnabled() || (fmt !== "docx" && fmt !== "pdf")) return next();
+  const i = await invoiceFor(req.user, req.params.id);
+  if (!i) return next();
+  const lang = base(req.lang), sc = i.scenario && kbFor(lang).SCENARIO_BY_ID[i.scenario];
+  const m = feeModel(vFeeDoc(invoiceDoc(i, sc ? sc.title : `№ ${i.consultation_id}`), i.lawyer_name), lang);
+  const model = req.lang === "cyr" ? cyrillicModel(m) : m;
+  const buf = fmt === "docx" ? await toDocx(model) : await toPdf(model);
+  res.set({
+    "Content-Type": fmt === "docx" ? "application/vnd.openxmlformats-officedocument.wordprocessingml.document" : "application/pdf",
+    "Content-Disposition": `attachment; filename="${safeName(`HuquqYol-hisob-${i.number}.${fmt}`)}"`, "Cache-Control": "private, no-store"
+  }).send(buf);
+})().catch(next));
 app.get("/hisob/ish/:id/:fmt", (req, res, next) => (async () => {
   const fmt = req.params.fmt;
   if (!dbEnabled() || (fmt !== "docx" && fmt !== "pdf")) return next();

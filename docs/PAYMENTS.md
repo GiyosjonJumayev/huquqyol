@@ -25,6 +25,13 @@ Qaytarish Payme Business kabinetidan qilinadi — sayt holatni o‘zi yangilaydi
 
 Qaytarish: admin panel → Daromad → «Qaytarish» (Click qoidasi: faqat joriy oy to‘lovlari). Fiskalizatsiya (IKPU) Click kabinetida sozlanadi.
 
+## Yurist hisoblari (v4.9) — bu yerga kirmaydi
+
+Fuqaro yuristga to‘laydigan pul (ish bo‘yicha hisoblar) **HuquqYo‘l kassasiga tushmaydi**: yurist profilida o‘zining Payme / Click to‘lov havolasini
+va bank hisobini beradi, fuqaro to‘g‘ridan-to‘g‘ri unga to‘laydi, sayt faqat hisob va holatni («To‘ladim» → «Tasdiqlayman») yuritadi.
+Shuning uchun yuqoridagi kalitlar faqat obuna va komissiya uchun. Pulni platforma orqali o‘tkazish (to‘lov agenti / marketplace) — alohida
+shartnoma va litsenziya talab qiladi; bunga o‘tishdan oldin yurist bilan maslahatlashing.
+
 ## 3. Bank o‘tkazmasi
 
 `COMPANY_*` maydonlari to‘ldirilsa, to‘lov sahifasida hisob-faktura (PDF) paydo bo‘ladi. Pul tushgach: admin → Daromad → «Bank orqali tushdi».

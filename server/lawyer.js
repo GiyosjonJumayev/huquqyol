@@ -3,6 +3,7 @@
 // Katalogda ko‘rinish: profil admin tomonidan tasdiqlangan (litsenziya) VA Yurist Pro (yoki Firma) to‘lovi faol.
 // 14 kunlik sinov Pro vositalarini (kabinet, statistika) ochadi, lekin katalogga chiqarmaydi.
 import { vReviewOffer } from "./docReview.js";
+import { vPayout } from "./invoices.js";
 import { q, one } from "./db.js";
 import { clean, ValidationError } from "./validate.js";
 import { areaList } from "./business.js";
@@ -26,7 +27,7 @@ export const requirePro = async (req, res, next) => {
 };
 
 // ---------- Profil ----------
-const FIELDS = "id, user_id, status, kind, name, firm, license, license_issuer, region, district, address, hours, phone, email, telegram, website, areas, formats, langs, experience, price, review_price, review_days, headline, about, education, achievements, services, photo_at, photo_reviewed_at, review_note, reviewed_at, created_at, updated_at";
+const FIELDS = "id, user_id, status, kind, name, firm, license, license_issuer, region, district, address, hours, phone, email, telegram, website, areas, formats, langs, experience, price, review_price, review_days, payout, headline, about, education, achievements, services, photo_at, photo_reviewed_at, review_note, reviewed_at, created_at, updated_at";
 export const myProfile = userId => one(`select ${FIELDS} from lawyer_profiles where user_id = $1`, [userId]);
 // Rasm yoki yo‘nalish profil to‘ldirilishidan oldin tanlansa — qoralama profil (telefonsiz): moderatsiya navbatiga tushmaydi
 export async function ensureProfile(user){
@@ -64,7 +65,7 @@ export function vProfile(b){
     areas: arr("areas", a => ids.has(a), 10), formats: arr("formats", f => ["online", "office"].includes(f), 2), langs: arr("langs", l => ["uz", "ru", "en"].includes(l), 3),
     experience: int(b?.experience, 0, 70), price: services.length ? Math.min(...services.map(x => x.price)) : int(b?.price, 0, 1e10),
     headline: s("headline", 200), about: s("about", 3000), education: s("education", 1500), achievements: s("achievements", 1500), services,
-    ...vReviewOffer(b)
+    ...vReviewOffer(b), payout: vPayout(b)
   };
 }
 // Ism, turi va litsenziya — moderator tekshiradigan maydonlar: o‘zgarsa profil qayta moderatsiyaga tushadi
@@ -72,8 +73,8 @@ export async function saveProfile(req, res){
   const v = vProfile(req.body), cur = await myProfile(req.user.id);
   const recheck = !cur || !cur.phone || cur.status === "rejected" || cur.name !== v.name || cur.kind !== v.kind || (cur.license || "") !== v.license;
   const cols = ["kind", "name", "firm", "license", "license_issuer", "region", "district", "address", "hours", "phone", "email", "telegram", "website",
-    "areas", "formats", "langs", "experience", "price", "review_price", "review_days", "headline", "about", "education", "achievements", "services"];
-  const vals = cols.map(c => c === "services" ? JSON.stringify(v[c]) : v[c]);
+    "areas", "formats", "langs", "experience", "price", "review_price", "review_days", "payout", "headline", "about", "education", "achievements", "services"];
+  const vals = cols.map(c => c === "services" || c === "payout" ? (v[c] == null ? null : JSON.stringify(v[c])) : v[c]);
   if (cur){
     await q(`update lawyer_profiles set ${cols.map((c, i) => `${c} = $${i + 2}`).join(", ")}, updated_at = now()
       ${recheck ? ", status = 'pending', reviewed_at = null, review_note = null" : ""} where id = $1`, [cur.id, ...vals]);
