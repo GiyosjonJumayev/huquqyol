@@ -47,6 +47,9 @@ const T = {
   sAbout: ["Tajriba va malaka", "Опыт и квалификация"], about: ["O‘zingiz haqida", "О себе"], education: ["Ta’lim, malaka oshirish", "Образование, повышение квалификации"], achievements: ["Yutuqlar, muhim ishlar, a’zoliklar", "Достижения, важные дела, членства"],
   sAreas: ["Faoliyat sohalari", "Сферы практики"], sFormat: ["Xizmat shakli va tillar", "Формат и языки"],
   online: ["Onlayn", "Онлайн"], office: ["Ofisda", "В офисе"], l_uz: ["O‘zbek", "Узбекский"], l_ru: ["Rus", "Русский"], l_en: ["Ingliz", "Английский"],
+  sReview: ["Hujjat tekshiruvi (qat’iy narx)", "Проверка документа (фиксированная цена)"],
+  rvLead: ["Fuqaro HuquqYo‘lda tayyorlagan reja va arizasini yuboradi; siz uni o‘qib, «nimani tuzatish kerak» degan yozma xulosa berasiz. Narx va muddat oldindan ko‘rinadi — savdolashuv yo‘q. Narxni bo‘sh qoldirsangiz, xizmat o‘chiq.", "Гражданин присылает план и заявление из HuquqYo‘l; вы читаете и даёте письменное заключение «что исправить». Цена и срок видны заранее — без торга. Пустая цена — услуга выключена."],
+  rvPrice: ["Narx, so‘m", "Цена, сум"], rvDays: ["Muddat (ish kunlari)", "Срок (рабочих дней)"], rvDaysHint: ["Fuqaro rozi bo‘lgan kundan boshlab, dushanba–juma, bayramlarsiz.", "С дня согласия гражданина, пн–пт, без праздников."],
   sServices: ["Xizmatlar va narxlar", "Услуги и цены"], svcName: ["Xizmat", "Услуга"], svcMin: ["Daqiqa", "Минуты"], svcFmt: ["Shakl", "Формат"], svcPrice: ["Narx, so‘m (0 — bepul)", "Цена, сум (0 — бесплатно)"], svcFrom: ["«dan» (narx boshlanadi)", "«от» (цена от)"],
   svcHint: ["Bo‘sh qator saqlanmaydi. Katalogda eng arzon xizmat narxi ko‘rinadi.", "Пустые строки не сохраняются. В каталоге показывается самая низкая цена."],
   sContact: ["Aloqa va manzil", "Контакты и адрес"], region: ["Hudud", "Регион"], district: ["Tuman yoki shahar", "Район или город"], address: ["Ofis manzili", "Адрес офиса"],
@@ -174,6 +177,9 @@ export function profileEditPage({ lang, cssHref, fs, user, accHref, profile, cou
       <fieldset class="card"><legend>${esc(t("sServices"))}</legend>
         <div class="tscroll" tabindex="0"><table class="svcedit"><thead><tr><th scope="col">${esc(t("svcName"))}</th><th scope="col">${esc(t("svcMin"))}</th><th scope="col">${esc(t("svcFmt"))}</th><th scope="col">${esc(t("svcPrice"))}</th><th scope="col">${esc(t("svcFrom"))}</th></tr></thead><tbody>${svcRows}</tbody></table></div>
         <p class="hint">${esc(t("svcHint"))}</p></fieldset>
+      <fieldset class="card" id="tekshiruv"><legend>${esc(t("sReview"))}</legend><p class="hint">${esc(t("rvLead"))}</p><div class="grid2">
+        ${field("p_reviewPrice", t("rvPrice"), inp("reviewPrice", p.review_price || "", 'inputmode="numeric" maxlength="12" placeholder="150000"'))}
+        ${field("p_reviewDays", t("rvDays"), sel("reviewDays", Array.from({ length: 10 }, (_, i) => [String(i + 1), String(i + 1)]), String(p.review_days || 3)), t("rvDaysHint"))}</div></fieldset>
       <fieldset class="card"><legend>${esc(t("sContact"))}</legend><div class="grid2">
         ${field("p_region", t("region"), sel("region", regionOpts, p.region || ""))}
         ${field("p_district", t("district"), inp("district", p.district, 'maxlength="80"'))}

@@ -66,6 +66,24 @@ const T = {
   newMsgs: ["Yangi xabar", "Новое сообщение"],
   st_hujjat: ["Hujjat tayyorlandi", "Документ подготовлен"], st_topshirildi: ["Topshirildi (sud yoki organga)", "Подано (в суд или орган)"], st_majlis: ["Majlis / uchrashuv belgilandi", "Назначено заседание / встреча"],
   st_javob: ["Javob kutilmoqda", "Ожидается ответ"], st_qaror: ["Qaror chiqdi", "Вынесено решение"], st_ijro: ["Ijroga topshirildi", "Передано на исполнение"], st_boshqa: ["Boshqa yangilik", "Другая новость"],
+  // Hujjat tekshiruvi (v4.8)
+  rv: ["Yurist xulosasi", "Заключение юриста"],
+  rvOffered: ["Hujjat tekshiruvi: {p}, xulosa {d} ish kunida. Rozi bo‘lsangiz, muddat bugundan boshlanadi.", "Проверка документа: {p}, заключение за {d} раб. дн. Если согласны — срок начнётся сегодня."],
+  rvOfferedL: ["Fuqaro hujjat tekshiruvini so‘radi: {p}, {d} ish kuni. U rozi bo‘lgach, xulosa yozish ochiladi.", "Гражданин запросил проверку документа: {p}, {d} раб. дн. После его согласия откроется форма заключения."],
+  rvAgree: ["Roziman", "Согласен(на)"], rvCancel: ["Bekor qilish", "Отменить"],
+  rvWait: ["Yurist hujjatingizni ko‘rib chiqmoqda. Xulosa muddati: {d}.", "Юрист проверяет ваш документ. Срок заключения: {d}."],
+  rvDueL: ["Xulosa muddati: {d}", "Срок заключения: {d}"], rvLate: ["muddat o‘tdi", "срок прошёл"],
+  rvFormLead: ["Reja va arizani o‘qing, so‘ng xulosa yozing. Har bir kamchilik uchun: qayerda, nima noto‘g‘ri, qanday tuzatish. Bo‘sh qatorlar hisobga olinmaydi.", "Прочитайте план и заявление и напишите заключение. По каждому замечанию: где, что не так, как исправить. Пустые строки не учитываются."],
+  rvVerdict: ["Umumiy xulosa", "Общий вывод"], v_ok: ["Topshirsa bo‘ladi", "Можно подавать"], v_fix: ["Tuzatish kerak", "Нужно исправить"],
+  v_okHint: ["jiddiy kamchilik yo‘q", "серьёзных недочётов нет"], v_fixHint: ["topshirishdan oldin tuzatilsin", "исправить до подачи"],
+  rvSummary: ["Xulosa (fuqaro uchun oddiy tilda)", "Заключение (простым языком для гражданина)"],
+  rvItems: ["Kamchiliklar va tavsiyalar", "Замечания и рекомендации"], rvWhere: ["Qayerda", "Где"], rvIssue: ["Nima noto‘g‘ri", "Что не так"], rvFix: ["Qanday tuzatish", "Как исправить"],
+  rvWherePh: ["masalan: 2-xatboshi, talab qismi", "например: 2-й абзац, требования"],
+  rvSend: ["Xulosani yuborish", "Отправить заключение"],
+  rvSendNote: ["Yuborilgach xulosani o‘zgartirib bo‘lmaydi, ish «Bajarildi» bo‘ladi va fuqaroga xabar boradi. Savollar uchun «Ish xonasi» ochiq qoladi.", "После отправки заключение не изменить, дело станет «Выполнено», гражданин получит уведомление. «Комната дела» останется открытой для вопросов."],
+  rvGiven: ["Xulosa berilgan: {d}", "Заключение дано: {d}"], rvNoItems: ["Alohida kamchilik ko‘rsatilmagan.", "Отдельных замечаний нет."],
+  rvDisclaimer: ["Bu xulosa — yuristning shaxsiy fikri. HuquqYo‘l uni tekshirmaydi; muddat va normalarni rasmiy manbada (lex.uz) tekshiring.", "Это мнение юриста. HuquqYo‘l его не проверяет; сроки и нормы сверяйте с официальным источником (lex.uz)."],
+  rvCaseGone: ["Fuqaro ish ma’lumotlarini qaytarib oldi — xulosani ish xonasida yozishingiz mumkin.", "Гражданин отозвал данные дела — заключение можно обсудить в комнате дела."],
   track: ["Ish bosqichlari", "Этапы дела"], tr_requested: ["So‘rov", "Запрос"], tr_offered: ["Narx taklifi", "Предложение цены"], tr_agreed: ["Kelishuv", "Договорённость"], tr_completed: ["Bajarildi", "Выполнено"]
 };
 const L = lang => (k, v = {}) => { const s = (T[k] || [k, k])[lang === "ru" ? 1 : 0].replace(/\{(\w+)\}/g, (_, x) => v[x] ?? ""); return lang === "cyr" ? toCyrillic(s) : s; };
@@ -73,6 +91,49 @@ const L = lang => (k, v = {}) => { const s = (T[k] || [k, k])[lang === "ru" ? 1 
 const FLOW = ["requested", "offered", "agreed", "completed"];
 // Vaqt: «03.12, 16:18» (Toshkent) — server va brauzerda bir xil (brauzerlarda o‘zbekcha oy nomlari bir xil emas)
 const when = d => new Intl.DateTimeFormat("en-GB", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit", hourCycle: "h23", timeZone: process.env.TZ || "Asia/Tashkent" }).format(new Date(d)).replace("/", ".");
+
+// Hujjat tekshiruvi: taklif → (fuqaro rozi) → yurist xulosa yozadi → xulosa ikkala tomonga ko‘rinadi
+const RV_ROWS = 6;
+function reviewBox(t, lang, c){
+  if (c.kind !== "review") return "";
+  const base = lang === "ru" ? "ru" : "uz", cy = x => lang === "cyr" ? toCyrillic(String(x ?? "")) : String(x ?? "");
+  const d = x => cy(fmtDate(x instanceof Date ? x : new Date(String(x).slice(0, 10) + "T00:00:00"), base));
+  const price = fmtMoney(Number(c.offer_price), lang), days = c.review_days || 1;
+  const due = c.review_due ? d(c.review_due) : "";
+  const late = c.review_due && !c.review && new Date(String(c.review_due).slice(0, 10) + "T23:59:59") < new Date();
+  const head = `<h2 class="sec2" id="rvH">📄 ${esc(t("rv"))}</h2>`;
+  let body = "";
+  if (c.review){
+    const r = c.review;
+    body = `<p class="rvverdict"><span class="tag ${r.verdict === "ok" ? "ok" : "alert"}">${esc(t("v_" + r.verdict))}</span> <span class="small muted">${esc(t("rvGiven", { d: d(new Date(r.at)) }))} · ${esc(c.lawyer_name)}</span></p>
+      <p class="pre">${esc(r.summary)}</p>
+      ${r.items?.length ? `<ol class="rvitems">${r.items.map(x => `<li>${x.where ? `<p class="small"><b>${esc(x.where)}</b></p>` : ""}<p>${esc(x.issue)}</p>${x.fix ? `<p class="rvfix">→ ${esc(x.fix)}</p>` : ""}</li>`).join("")}</ol>` : `<p class="small muted">${esc(t("rvNoItems"))}</p>`}
+      <p class="small muted">${esc(t("rvDisclaimer"))}</p>`;
+  } else if (c.status === "offered"){
+    body = c.side === "citizen"
+      ? `<p>${esc(t("rvOffered", { p: price, d: days }))}</p><p class="rowbtn"><button class="btn primary" type="button" data-post="/api/consultations/${c.id}/agree">${esc(t("rvAgree"))}</button><button class="btn ghost" type="button" data-post="/api/consultations/${c.id}/cancel">${esc(t("rvCancel"))}</button></p><p class="err" data-err hidden></p>`
+      : `<p>${esc(t("rvOfferedL", { p: price, d: days }))}</p>`;
+  } else if (c.status === "agreed"){
+    const dueP = due ? `<p class="small"><b>${esc(t("rvDueL", { d: due }))}</b>${late ? ` <span class="tag alert">${esc(t("rvLate"))}</span>` : ""}</p>` : "";
+    if (c.side === "citizen") body = `<p>${esc(t("rvWait", { d: due || "—" }))}</p>${late ? `<p><span class="tag alert">${esc(t("rvLate"))}</span></p>` : ""}`;
+    else {
+      const rows = Array.from({ length: RV_ROWS }, (_, i) => `<tr><td><input name="items[${i}][where]" maxlength="120" aria-label="${esc(t("rvWhere"))} ${i + 1}"${i === 0 ? ` placeholder="${esc(t("rvWherePh"))}"` : ""}></td>
+        <td><textarea name="items[${i}][issue]" rows="2" maxlength="600" aria-label="${esc(t("rvIssue"))} ${i + 1}"></textarea></td>
+        <td><textarea name="items[${i}][fix]" rows="2" maxlength="600" aria-label="${esc(t("rvFix"))} ${i + 1}"></textarea></td></tr>`).join("");
+      body = `${dueP}${c.case_data ? "" : `<p class="note warn" role="note">${esc(t("rvCaseGone"))}</p>`}<p class="small">${esc(t("rvFormLead"))}</p>
+      <form class="kform rvform" data-api="/api/consultations/${c.id}/verdict" data-confirm="${esc(t("rvSendNote"))}" novalidate>
+        <fieldset class="rvpick"><legend>${esc(t("rvVerdict"))}</legend>
+          <label class="check"><input type="radio" name="verdict" value="ok"> <b>${esc(t("v_ok"))}</b> <span class="small muted">— ${esc(t("v_okHint"))}</span></label>
+          <label class="check"><input type="radio" name="verdict" value="fix"> <b>${esc(t("v_fix"))}</b> <span class="small muted">— ${esc(t("v_fixHint"))}</span></label></fieldset>
+        <div class="field"><label for="rv_sum">${esc(t("rvSummary"))}</label><textarea id="rv_sum" name="summary" rows="5" maxlength="3000" required minlength="20"></textarea></div>
+        <p class="lbl">${esc(t("rvItems"))}</p>
+        <div class="tscroll" tabindex="0"><table class="rvtable"><thead><tr><th scope="col">${esc(t("rvWhere"))}</th><th scope="col">${esc(t("rvIssue"))}</th><th scope="col">${esc(t("rvFix"))}</th></tr></thead><tbody>${rows}</tbody></table></div>
+        <p class="small muted">${esc(t("rvSendNote"))}</p>
+        <p><button class="btn primary" type="submit">${esc(t("rvSend"))}</button></p><p class="err" data-err role="alert" hidden></p></form>`;
+    }
+  } else return "";
+  return `<section class="card rvbox" id="xulosa" aria-labelledby="rvH">${head}${body}</section>`;
+}
 
 /** Ish holati: So‘rov → Narx taklifi → Kelishuv → Bajarildi (rad etilgan / bekor qilingan — alohida belgi). */
 function tracker(t, c){
@@ -150,7 +211,7 @@ export function casePage({ lang, cssHref, fs, user, accHref, c, messages = [], s
 
   if (!c.case_data || !sc){
     return page({ lang, cssHref, fs, user, accHref, path: `/hisob/ish/${c.id}`, title: t("title", { t: title }), desc: "",
-      body: `<div class="casepage">${head}${room(t, lang, c, messages, user)}${c.case_withdrawn_at ? `<p class="note warn" role="note">${esc(t("withdrawn"))}</p>` : ""}</div>` });
+      body: `<div class="casepage">${head}${reviewBox(t, lang, c)}${room(t, lang, c, messages, user)}${c.case_withdrawn_at ? `<p class="note warn" role="note">${esc(t("withdrawn"))}</p>` : ""}</div>` });
   }
   const d = c.case_data;
   const p = buildPlan({ scenario: d.scenario, triggerDate: d.triggerDate || undefined, form: d.form || {}, lang: base });
@@ -178,6 +239,7 @@ export function casePage({ lang, cssHref, fs, user, accHref, c, messages = [], s
     <button class="btn ghost danger-o" type="button" data-post="/api/consultations/${c.id}/withdraw" data-confirm="${esc(t("withdrawNote"))}">${esc(t("withdraw"))}</button><p class="err" data-err hidden></p></section>` : "";
   return page({ lang, cssHref, fs, user, accHref, path: `/hisob/ish/${c.id}`, title: t("title", { t: title }), desc: "", body: `
     <div class="casepage">${head}
+      ${reviewBox(t, lang, c)}
       ${room(t, lang, c, messages, user)}
       <div class="casegrid">${deadline}${doc}</div>
       ${esignBox(t, lang, c, signatures)}

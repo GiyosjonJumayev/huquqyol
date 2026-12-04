@@ -50,6 +50,14 @@ const T = {
   profile: ["Profilni ko‘rish", "Открыть профиль"],
   langs: ["Tillar", "Языки"],
   about: ["Men haqimda", "Обо мне"], areas: ["Faoliyat sohalari", "Сферы практики"], services: ["Xizmatlar va narxlar", "Услуги и цены"],
+  rvBadge: ["Hujjat tekshiruvi: {p} · {d} ish kuni", "Проверка документа: {p} · {d} раб. дн."],
+  rvSvc: ["Hujjat tekshiruvi — yozma xulosa (qat’iy narx)", "Проверка документа — письменное заключение (фикс. цена)"], rvDur: ["{d} ish kuni", "{d} раб. дн."],
+  fService: ["Xizmat", "Услуга"], fReview: ["Hujjat tekshiruvi (qat’iy narx)", "Проверка документа (фикс. цена)"],
+  rqKind: ["Sizga nima kerak?", "Что вам нужно?"],
+  rqConsult: ["Maslahat yoki ish yuritish — narxni yurist taklif qiladi", "Консультация или ведение дела — цену предложит юрист"],
+  rqReview: ["Hujjatimni ko‘rib chiqsin — {p}, {d} ish kunida yozma xulosa", "Проверить мой документ — {p}, письменное заключение за {d} раб. дн."],
+  rqReviewNote: ["Yurist reja va arizangizni o‘qib, nimani tuzatish kerakligini yozib beradi. Narx oldindan belgilangan; rozi bo‘lsangiz, muddat shu kundan boshlanadi.", "Юрист прочитает план и заявление и напишет, что исправить. Цена известна заранее; срок начнётся со дня вашего согласия."],
+  rqReviewNeed: ["Hujjat tekshiruvi uchun avval reja va ariza tayyorlang.", "Для проверки документа сначала подготовьте план и заявление."],
   svc: ["Xizmat", "Услуга"], dur: ["Davomiyligi", "Длительность"], fmt: ["Shakli", "Формат"], price: ["Narxi", "Цена"],
   where: ["Manzil va ish vaqti", "Адрес и часы работы"], contacts: ["Aloqa", "Контакты"], phone: ["Telefon", "Телефон"], email: ["E-pochta", "Эл. почта"],
   howTitle: ["Qanday murojaat qilinadi", "Как обратиться"],
@@ -143,9 +151,9 @@ const districtName = (name, region, lang) => {
   return COURTS.regions.find(x => x.name === region)?.districts.find(d => d.name === name)?.cyr || name;
 };
 export function filterLawyers(q = {}, all = LAWYERS){
-  const area = q.soha, region = q.hudud, format = q.shakl, kind = q.kim;
+  const area = q.soha, region = q.hudud, format = q.shakl, kind = q.kim, review = q.xizmat === "tekshiruv";
   return all.filter(l => (!area || l.areas.includes(area)) && (!region || l.region === region)
-      && (!format || l.formats.includes(format)) && (!kind || l.kind === kind))
+      && (!format || l.formats.includes(format)) && (!kind || l.kind === kind) && (!review || l.review))
     .sort((a, b) => (b.plan !== "free") - (a.plan !== "free") || (area ? a.areas.indexOf(area) - b.areas.indexOf(area) : 0) || b.experience - a.experience);
 }
 function minPrice(l){
@@ -218,6 +226,7 @@ function lawyerCard(l, lang, qs){
       <p class="head">${esc(pick(l.headline, lang))}</p>
       <ul class="chips">${l.areas.map(a => `<li>${esc(areas.find(x => x.id === a)?.title || a)}</li>`).join("")}</ul>
       <p class="meta">${l.formats.map(f => esc(t(f))).join(" · ")} · ${esc(l.langs.map(x => x.toUpperCase()).join(" / "))}</p>
+      ${l.review ? `<p><span class="tag rv">📄 ${esc(t("rvBadge", { p: money(l.review.price, lang), d: l.review.days }))}</span></p>` : ""}
     </div>
     <div class="lwside"><p class="price">${mp === 0 ? esc(t("free")) : esc(t("from", { p: money(mp, lang) }))}</p><a class="btn ghost" href="/yuristlar/${l.id}${qs}">${esc(t("profile"))}</a></div>
   </article>`;
@@ -225,7 +234,7 @@ function lawyerCard(l, lang, qs){
 export function lawyersPage({ lang, cssHref, fs, query = {}, user, accHref, extra = [] }){
   const t = tr(lang), areas = areaList(lang);
   const q = { soha: areas.some(a => a.id === query.soha) ? query.soha : "", hudud: COURTS.regions.some(r => r.name === query.hudud) ? query.hudud : "",
-    shakl: ["online", "office"].includes(query.shakl) ? query.shakl : "", kim: ["advokat", "yurist", "firma"].includes(query.kim) ? query.kim : "" };
+    shakl: ["online", "office"].includes(query.shakl) ? query.shakl : "", kim: ["advokat", "yurist", "firma"].includes(query.kim) ? query.kim : "", xizmat: query.xizmat === "tekshiruv" ? "tekshiruv" : "" };
   const sc = query.holat && kbFor(lang === "ru" ? "ru" : "uz").SCENARIO_BY_ID[query.holat];
   if (sc && !query.soha) q.soha = sc.domain;
   const tartib = ["baho", "tajriba", "narx"].includes(query.tartib) ? query.tartib : "";
@@ -249,6 +258,7 @@ export function lawyersPage({ lang, cssHref, fs, query = {}, user, accHref, extr
       ${sel("hudud", t("fRegion"), COURTS.regions.map(r => [r.name, regionName(r.name, lang)]))}
       ${sel("shakl", t("fFormat"), [["online", t("online")], ["office", t("office")]])}
       ${sel("kim", t("fKind"), [["advokat", t("advokat")], ["yurist", t("yurist")], ["firma", t("firma")]])}
+      ${sel("xizmat", t("fService"), [["tekshiruv", t("fReview")]])}
       <label class="ff"><span>${esc(t("sortBy"))}</span><select name="tartib">${[["", t("sortDef")], ["baho", t("sortRate")], ["tajriba", t("sortExp")], ["narx", t("sortPrice")]].map(([v, n]) => `<option value="${v}"${tartib === v ? " selected" : ""}>${esc(n)}</option>`).join("")}</select></label>
       <div class="fact"><button class="btn primary" type="submit">${esc(t("fFind"))}</button>${qs ? `<a class="btn ghost" href="/yuristlar">${esc(t("fReset"))}</a>` : ""}</div>
     </form>
@@ -269,8 +279,9 @@ export function lawyerPage({ lang, cssHref, fs, id, query = {}, user, accHref, e
   const l = [...extra, ...LAWYERS].find(x => x.id === id);
   if (!l) return null;
   const t = tr(lang), areas = areaList(lang);
-  const qs = new URLSearchParams(Object.entries(query).filter(([k, v]) => ["soha", "hudud", "shakl", "kim"].includes(k) && typeof v === "string" && v.length < 80)).toString();
-  const svc = l.services.map(s => `<tr><th scope="row">${esc(pick(s.name, lang))}</th><td>${s.min ? esc(t("min", { n: s.min })) : "—"}</td><td>${esc(t(s.format))}</td><td class="numc">${s.price === 0 ? esc(t("free")) : esc(s.from ? t("from", { p: money(s.price, lang) }) : money(s.price, lang))}</td></tr>`).join("");
+  const qs = new URLSearchParams(Object.entries(query).filter(([k, v]) => ["soha", "hudud", "shakl", "kim", "xizmat"].includes(k) && typeof v === "string" && v.length < 80)).toString();
+  const rvRow = l.review ? `<tr class="rvrow"><th scope="row">📄 ${esc(t("rvSvc"))}</th><td>${esc(t("rvDur", { d: l.review.days }))}</td><td>${esc(t("online"))}</td><td class="numc">${esc(money(l.review.price, lang))}</td></tr>` : "";
+  const svc = rvRow + l.services.map(s => `<tr><th scope="row">${esc(pick(s.name, lang))}</th><td>${s.min ? esc(t("min", { n: s.min })) : "—"}</td><td>${esc(t(s.format))}</td><td class="numc">${s.price === 0 ? esc(t("free")) : esc(s.from ? t("from", { p: money(s.price, lang) }) : money(s.price, lang))}</td></tr>`).join("");
   // Namuna profilda aloqa ma’lumotlari havola emas va «namuna — ishlamaydi» deb belgilanadi
   const fake = `<span class="fakec">${esc(t("fakeContact"))}</span>`;
   const row = (label, value, link) => `<li><span>${esc(label)}:</span> ${l.demo ? `<span class="mono">${esc(value)}</span> ${fake}` : link}</li>`;
@@ -322,12 +333,16 @@ function requestBox(l, lang, user, query){
   // Ish paketi (reja + ariza) brauzerdagi ma’lumotdan yig‘iladi (public/account.js) — faqat fuqaro belgilasa yuboriladi
   return `<h2 id="reqH">${esc(t("reqTitle"))}</h2><form class="kform" data-api="/api/consultations" data-case="${sc ? esc(sc.id) : ""}" aria-labelledby="reqH">
     <input type="hidden" name="lawyer" value="${l.dbId}">${sc ? `<input type="hidden" name="scenario" value="${esc(sc.id)}"><p class="small">${esc(cy(sc.title, lang))}</p>` : ""}
+    ${l.review ? `<fieldset class="rqkind"><legend>${esc(t("rqKind"))}</legend>
+      <label class="check"><input type="radio" name="kind" value="consult"${query.xizmat === "tekshiruv" ? "" : " checked"}> ${esc(t("rqConsult"))}</label>
+      <label class="check"><input type="radio" name="kind" value="review" data-review${query.xizmat === "tekshiruv" ? " checked" : ""}> ${esc(t("rqReview", { p: money(l.review.price, lang), d: l.review.days }))}</label>
+      <p class="small muted" data-review-note>${esc(t("rqReviewNote"))}</p><p class="small warn" data-review-need hidden>${esc(t("rqReviewNeed"))}</p></fieldset>` : ""}
     <fieldset class="casebox" data-case-box hidden><legend>${esc(t("caseLegend"))}</legend>
       <label class="check"><input type="checkbox" name="shareCase"${query.yuborish === "1" ? " checked" : ""}> ${esc(t("caseShare"))}</label>
       <ul class="casesum small" data-case-sum></ul>
       <p class="small muted">${esc(t("caseNote"))}</p></fieldset>
     <p class="small muted" data-case-none hidden>${esc(t("caseNone"))} <a href="/">${esc(t("caseMake"))}</a></p>
-    <div class="field"><label for="rq_fmt">${esc(t("fmt"))}</label><select id="rq_fmt" name="format">${l.formats.map(f => `<option value="${f}">${esc(t(f))}</option>`).join("")}</select></div>
+    <div class="field" data-consult-only><label for="rq_fmt">${esc(t("fmt"))}</label><select id="rq_fmt" name="format">${l.formats.map(f => `<option value="${f}">${esc(t(f))}</option>`).join("")}</select></div>
     <div class="field"><label for="rq_msg">${esc(t("reqMsg"))}</label><textarea id="rq_msg" name="message" required minlength="10" maxlength="1500" rows="5" data-case-optional></textarea></div>
     <button class="btn primary" type="submit">${esc(t("reqSend"))}</button><p class="err" data-err hidden></p>
     <p class="small muted">${esc(t("reqNote"))}</p></form>`;

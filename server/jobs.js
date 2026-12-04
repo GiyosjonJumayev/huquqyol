@@ -29,7 +29,7 @@ export async function runJobs(now = Date.now()){
         and s.ends_at between now() and now() + interval '5 days' returning u.email, s.ends_at, s.plan`)).rows);
     }
     // Ish paketi (reja + ariza) yopilgan kelishuvlarda 90 kundan keyin o‘chiriladi (maxfiylik siyosatidagi va’da)
-    r.cases = await n(`update consultations set case_data = null, case_withdrawn_at = now() where case_data is not null
+    r.cases = await n(`update consultations set case_data = null, review = null, case_withdrawn_at = now() where (case_data is not null or review is not null)
       and status in ('completed','declined','cancelled') and updated_at < now() - interval '90 days'`);
     // «Ish xonasi» xabarlari ham yopilgan ishlarda 90 kundan keyin o‘chiriladi
     r.messages = await n(`delete from consultation_messages m using consultations c where c.id = m.consultation_id

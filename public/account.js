@@ -77,6 +77,12 @@ const go = next => { if (next) location.assign(next); else location.reload(); };
 document.addEventListener("submit", async e => {
   const f = e.target.closest("form[data-api]"); if (!f) return;
   e.preventDefault();
+  // Qaytarib bo‘lmaydigan amal (masalan, yurist xulosasi): birinchi bosishda «Aniqmi?», 5 soniya ichida ikkinchi bosish — yuborish
+  const sb = f.querySelector('[type="submit"]');
+  if ("confirm" in f.dataset && sb && sb.dataset.armed !== "1"){
+    sb.dataset.armed = "1"; sb.dataset.label ||= sb.textContent; sb.textContent = SURE[lang] || SURE.uz;
+    setTimeout(() => { sb.dataset.armed = ""; sb.textContent = sb.dataset.label; }, 5000); return;
+  }
   // Maydonlar: «areas[]» — belgilanganlar ro‘yxati; «services[0][name]» — jadval qatorlari; checkbox — true/false
   const body = {};
   for (const el of f.elements){
@@ -168,6 +174,12 @@ function caseBody(s){
 for (const f of document.querySelectorAll("form[data-case]")){
   const s = savedCase(), want = f.dataset.case;
   const box = f.querySelector("[data-case-box]"), none = f.querySelector("[data-case-none]");
+  // Hujjat tekshiruvi faqat ish paketi bilan: paket yo‘q bo‘lsa, variant o‘chiriladi va sababi ko‘rsatiladi
+  const rv = f.querySelector("[data-review]");
+  if (rv && (!s || (want && want !== s.scn))){
+    rv.disabled = true; if (rv.checked){ rv.checked = false; f.querySelector('[name="kind"][value="consult"]').checked = true; }
+    f.querySelector("[data-review-need]").hidden = false; f.querySelector("[data-review-note]").hidden = true;
+  }
   if (!s || (want && want !== s.scn)){ if (none) none.hidden = false; continue; }
   const b = caseBody(s), list = box.querySelector("[data-case-sum]");
   const items = [ct("fields", { n: Object.keys(b.form).length }), ct("ev", { n: b.evidence.length })];
@@ -178,6 +190,10 @@ for (const f of document.querySelectorAll("form[data-case]")){
   const cb = box.querySelector('[name="shareCase"]'), msg = f.querySelector("[data-case-optional]");
   const sync = () => { if (msg){ msg.required = !cb.checked; msg.minLength = cb.checked ? 0 : 10; } };
   cb.addEventListener("change", sync); sync();
+  // «Hujjatimni ko‘rib chiqsin»: ish paketi avtomatik belgilanadi, shakl (onlayn/ofis) kerak emas
+  const fmt = f.querySelector("[data-consult-only]");
+  const kind = () => { const r = !!rv?.checked; if (r) cb.checked = true; if (fmt) fmt.hidden = r; sync(); };
+  f.addEventListener("change", e => { if (e.target.name === "kind") kind(); }); kind();
 }
 
 

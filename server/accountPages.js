@@ -31,6 +31,8 @@ const T = {
   pl_pro: ["Yurist Pro", "Юрист Pro"], pl_firma: ["Firma", "Фирма"], pl_biznes: ["Kompaniya", "Компания"], pl_org: ["Tashkilot", "Организация"],
   payNote: ["To‘lov tizimi ulanmaguncha hisob-faktura bo‘yicha to‘lanadi; to‘lov tasdiqlangach obuna 30 kunga faollashadi.", "Пока платёжная система не подключена, оплата по счёту; после подтверждения подписка активна 30 дней."],
   myCons: ["Mening so‘rovlarim va kelishuvlarim", "Мои запросы и договорённости"],
+  rvKind: ["Hujjat tekshiruvi", "Проверка документа"], rvDue: ["xulosa {d} gacha", "заключение до {d}"], rvWrite: ["Xulosa yozish", "Написать заключение"],
+  rvRead: ["Xulosani o‘qish", "Прочитать заключение"], rvFixed: ["qat’iy narx", "фиксированная цена"],
   roomOpen: ["Ish xonasi", "Комната дела"], unread: ["o‘qilmagan xabar", "непрочитанных"], caseAttached: ["reja va ariza biriktirilgan", "план и заявление приложены"], caseOpen: ["Reja va ariza (ish)", "План и заявление (дело)"], caseGone: ["Ish ma’lumotlari o‘chirilgan.", "Данные дела удалены."], noCons: ["Hali so‘rov yo‘q. Katalogdan yurist tanlang.", "Запросов пока нет. Выберите юриста в каталоге."],
   inCons: ["Mijozlardan so‘rovlar", "Запросы клиентов"], noIn: ["Hozircha mijozlardan so‘rov yo‘q. Profilingiz to‘liq bo‘lsa, ular tezroq keladi.", "Запросов от клиентов пока нет. С заполненным профилем они приходят быстрее."],
   c_requested: ["So‘rov yuborilgan", "Запрос отправлен"], c_offered: ["Narx taklif qilingan", "Предложена цена"], c_agreed: ["Kelishuv tuzilgan", "Договорённость заключена"],
@@ -257,18 +259,22 @@ const consRow = (c, lang, side) => {
   let actions = "";
   if (side === "citizen" && c.status === "offered") actions = act("agree", "agree", "primary") + act("cancel", "cancel");
   else if (side === "citizen" && c.status === "requested") actions = act("cancel", "cancel");
+  else if (side === "lawyer" && c.kind === "review" && c.status === "offered") actions = act("decline", "decline");
+  else if (side === "lawyer" && c.kind === "review" && c.status === "agreed") actions = `<a class="btn primary" href="/hisob/ish/${c.id}#xulosa">${esc(t("rvWrite"))}</a>`;
   else if (side === "lawyer" && ["requested", "offered"].includes(c.status)) actions = `<form class="inline" data-api="/api/consultations/${c.id}/offer">
       <input name="price" inputmode="numeric" required aria-label="${esc(t("offerPrice"))}" placeholder="${esc(t("offerPrice"))}" value="${c.offer_price ?? ""}">
       <input name="note" maxlength="500" aria-label="${esc(t("offerNote"))}" placeholder="${esc(t("offerNote"))}" value="${esc(c.offer_note || "")}">
       <button class="btn primary" type="submit">${esc(t("offer"))}</button></form>${act("decline", "decline")}`;
   else if (side === "lawyer" && c.status === "agreed") actions = act("complete", "complete", "primary");
   const showContacts = ["agreed", "completed"].includes(c.status) || side === "citizen";
-  return `<li class="cons st-${c.status}"><div><span class="tag">${esc(t("c_" + c.status))}</span> <b>${esc(who)}</b> · ${esc(date(c.created_at, lang))}
+  const rv = c.kind === "review" ? ` <span class="tag rv">📄 ${esc(t("rvKind"))}</span>${c.review_due && c.status === "agreed" ? ` <span class="small muted">· ${esc(t("rvDue", { d: date(c.review_due, lang) }))}</span>` : ""}` : "";
+  if (c.kind === "review" && c.status === "completed" && c.review) actions = `<a class="btn primary" href="/hisob/ish/${c.id}#xulosa">${esc(t("rvRead"))}</a>`;
+  return `<li class="cons st-${c.status}"><div><span class="tag">${esc(t("c_" + c.status))}</span>${rv} <b>${esc(who)}</b> · ${esc(date(c.created_at, lang))}
       ${sc ? `<br><span class="muted">${esc(lang === "cyr" ? toCyrillic(sc.title) : sc.title)}</span>` : ""}
       ${c.message && c.message !== "—" ? `<p class="pre">${esc(c.message)}</p>` : ""}
       <p class="rowbtn"><a class="btn ${c.unread ? "primary" : "ghost"} sm" href="/hisob/ish/${c.id}#xabarlar">💬 ${esc(t("roomOpen"))}${c.unread ? ` <span class="cnt alert">${c.unread}<span class="sr"> — ${esc(t("unread"))}</span></span>` : ""}</a>
         ${c.has_case ? `<span class="small muted">📎 ${esc(t("caseAttached"))}</span>` : c.case_withdrawn_at ? `<span class="small muted">${esc(t("caseGone"))}</span>` : ""}</p>
-      ${c.offer_price != null ? `<p><b>${esc(t("price"))}: ${esc(money(c.offer_price, lang))}</b>${c.offer_note ? ` — ${esc(c.offer_note)}` : ""}${side === "lawyer" ? ` <span class="small muted">(${esc(t("commission", { p: Number(c.commission_pct) }))})</span>` : ""}</p>` : ""}
+      ${c.offer_price != null ? `<p><b>${esc(t("price"))}: ${esc(money(c.offer_price, lang))}</b>${c.offer_note ? ` — ${esc(c.offer_note)}` : ""}${c.kind === "review" ? ` <span class="small muted">(${esc(t("rvFixed"))})</span>` : ""}${side === "lawyer" ? ` <span class="small muted">(${esc(t("commission", { p: Number(c.commission_pct) }))})</span>` : ""}</p>` : ""}
       ${reviewBlock(c, lang, side)}
       ${showContacts ? `<p class="small">${esc(t("contactsOf"))}: ${contacts.filter(Boolean).map(esc).join(" · ") || "—"}</p>` : ""}</div>
     <div class="rowbtn">${actions}</div>${err}</li>`;

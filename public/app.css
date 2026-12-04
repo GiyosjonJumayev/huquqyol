@@ -1875,3 +1875,27 @@ a.stattile:hover{border-color:var(--accent)}
 a.tag{text-decoration:none}
 @media (max-width:640px){ .apdecide{grid-template-columns:1fr} }
 .ctable .tag{white-space:nowrap}
+
+/* Hujjat tekshiruvi (v4.8): qat’iy narx, yurist xulosasi */
+.tag.rv{background:var(--sand);color:var(--ink);white-space:normal}
+.rqkind{border:1px solid var(--line);border-radius:14px;padding:10px 14px 12px;margin:0 0 14px}
+.rqkind legend{font-weight:600;padding:0 6px}
+.rqkind .check{display:flex;gap:8px;align-items:flex-start;margin:6px 0}
+.rqkind input[type=radio]{margin-top:4px;accent-color:var(--accent)}
+.rqkind .warn{color:var(--stamp)}
+.svc .rvrow th{font-weight:600}
+.rvbox{border-left:4px solid var(--saffron)}
+.rvverdict{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.rvitems{padding-left:1.4em}
+.rvitems li{margin:0 0 12px}
+.rvitems p{margin:2px 0}
+.rvfix{color:var(--accent)}
+.rvpick{border:0;padding:0;margin:0 0 12px}
+.rvpick legend{font-weight:600;margin-bottom:6px}
+.rvpick .check{display:flex;gap:8px;align-items:baseline;margin:6px 0}
+.rvpick input{accent-color:var(--accent)}
+.rvtable{min-width:640px;width:100%}
+.rvtable td{padding:4px;vertical-align:top}
+.rvtable th{text-align:left;font-size:.9em;padding:4px}
+.rvtable input,.rvtable textarea{width:100%;min-height:44px;padding:8px 10px;border:1px solid var(--field-line, var(--line));border-radius:9px;background:var(--surface);color:var(--ink);font:inherit;resize:vertical}
+.rvtable td:first-child{width:24%}

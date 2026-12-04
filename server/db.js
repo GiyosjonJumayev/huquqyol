@@ -257,7 +257,11 @@ const MIGRATIONS = [
      approval_id bigint not null references approvals(id) on delete cascade,
      user_id bigint references users(id) on delete set null,
      action text not null, comment text, at timestamptz not null default now());
-   create index approval_events_a on approval_events(approval_id, at);`
+   create index approval_events_a on approval_events(approval_id, at);`,
+  // v4.8: «Hujjatni yurist ko‘rib chiqsin» — belgilangan narx va muddat (ish kunlari), xulosa
+  `alter table lawyer_profiles add column review_price bigint, add column review_days int;
+   alter table consultations add column kind text not null default 'consult' check (kind in ('consult','review')),
+     add column review_days int, add column review_due date, add column review jsonb;`
 ];
 
 let pool = null;

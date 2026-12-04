@@ -521,3 +521,60 @@ test("Kelishish: navbat bilan va bir vaqtda, faqat navbatdagi qaror beradi, rad 
   // Tarix bo‘limida kelishuv amallari ko‘rinadi
   assert.match(await (await own.get("/kompaniya?b=tarix")).text(), /kelishishga yubordi/);
 });
+
+test("Hujjat tekshiruvi: narx profildan, ish paketi majburiy, rozi bo‘lgach muddat (ish kunlari), xulosa faqat yuristdan va bir marta, fuqaroga xat", opts, async () => {
+  const lw = client(); await reg(lw, { name: "Tekshiruv Yurist", email: "rv.y@test.uz", role: "lawyer" });
+  assert.equal((await lw.json("/api/lawyer/profile", { name: "Tekshiruv Yurist", phone: "+998 90 222 33 44", kind: "yurist", areas: ["mehnat"], formats: ["online"],
+    reviewPrice: "150 000", reviewDays: "11" })).field, "reviewDays");
+  assert.equal((await lw.json("/api/lawyer/profile", { name: "Tekshiruv Yurist", phone: "+998 90 222 33 44", kind: "yurist", areas: ["mehnat"], formats: ["online"],
+    reviewPrice: "150 000", reviewDays: "2" })).ok, true);
+  const lid = Number((await db.one("select id from lawyer_profiles where name = 'Tekshiruv Yurist'")).id);
+  assert.deepEqual(await db.one("select review_price::int p, review_days d from lawyer_profiles where id = $1", [lid]), { p: 150000, d: 2 });
+  await db.q("update lawyer_profiles set status = 'approved' where id = $1", [lid]);
+  await db.q("update subscriptions set status = 'active', ends_at = now() + interval '30 days' where user_id = (select user_id from lawyer_profiles where id = $1)", [lid]);
+  // Katalog: belgi va filtr; profil: xizmat qatori va so‘rov turi
+  const cat = await (await client().get("/yuristlar?xizmat=tekshiruv")).text();
+  assert.match(cat, /Tekshiruv Yurist/); assert.match(cat, /class="tag rv"/);
+  const cit = client(); await reg(cit, { name: "Tekshiruv Fuqaro", email: "rv.f@test.uz" });
+  const pg = await (await cit.get(`/yuristlar/y${lid}?xizmat=tekshiruv`)).text();
+  assert.match(pg, /value="review" data-review checked/); assert.match(pg, /class="rvrow"/);
+  const caseIn = { scenario: "ish_haqi", recipient: "court", triggerDate: "2026-09-01", evidence: [0], lang: "uz", form: { fio: "Tekshiruv Fuqaro" } };
+  // Ish paketisiz — rad; brauzer yuborgan narx e’tiborga olinmaydi
+  assert.equal((await cit.json("/api/consultations", { lawyer: lid, kind: "review", message: "Arizamni ko‘rib chiqing, iltimos" })).field, "shareCase");
+  let r = await cit.json("/api/consultations", { lawyer: lid, kind: "review", shareCase: true, case: caseIn, price: 1, offer_price: 1 });
+  assert.equal(r.status, 201); const id = r.id;
+  let c = await db.one("select kind, status, offer_price::int p, review_days, review_due from consultations where id = $1", [id]);
+  assert.deepEqual(c, { kind: "review", status: "offered", p: 150000, review_days: 2, review_due: null });
+  // Yurist narxni o‘zgartira olmaydi; «bajarildi» — faqat xulosa bilan
+  assert.equal((await lw.json(`/api/consultations/${id}/offer`, { price: 999 })).status, 409);
+  assert.equal((await lw.json(`/api/consultations/${id}/verdict`, { verdict: "ok", summary: "Hammasi joyida, topshiravering mumkin." })).status, 409);
+  assert.match(await (await cit.get(`/hisob/ish/${id}`)).text(), /id="xulosa"[\s\S]*\/api\/consultations\/\d+\/agree/);
+  assert.equal((await cit.json(`/api/consultations/${id}/agree`, {})).status, 200);
+  c = await db.one("select status, review_due::text due from consultations where id = $1", [id]);
+  assert.equal(c.status, "agreed"); assert.match(c.due, /^\d{4}-\d{2}-\d{2}$/);
+  assert.ok(new Date(c.due) > new Date(iso(0)));
+  assert.equal((await db.one("select amount::int a from payments where consultation_id = $1 and kind = 'commission'", [id])).a, 15000);
+  assert.equal((await lw.json(`/api/consultations/${id}/complete`, {})).status, 409);
+  // Forma faqat yuristda; fuqaro va begona xulosa yoza olmaydi
+  assert.match(await (await lw.get(`/hisob/ish/${id}`)).text(), /data-api="\/api\/consultations\/\d+\/verdict"/);
+  assert.doesNotMatch(await (await cit.get(`/hisob/ish/${id}`)).text(), /\/verdict"/);
+  const good = { verdict: "fix", summary: "Ariza asosan to‘g‘ri, lekin sudga topshirishdan oldin ikki joyini tuzating.",
+    items: [{ where: "Talab qismi", issue: "Summa raqam va so‘z bilan farq qiladi", fix: "9 000 000 so‘m deb yozing" }, {}] };
+  assert.equal((await cit.json(`/api/consultations/${id}/verdict`, good)).status, 403);
+  const other = client(); await reg(other, { name: "Begona Tekshiruv", email: "rv.b@test.uz" });
+  assert.equal((await other.json(`/api/consultations/${id}/verdict`, good)).status, 404);
+  assert.equal((await lw.json(`/api/consultations/${id}/verdict`, { ...good, items: [] })).field, "items[0][issue]");
+  mail.length = 0;
+  assert.equal((await lw.json(`/api/consultations/${id}/verdict`, good)).status, 200);
+  assert.equal((await lw.json(`/api/consultations/${id}/verdict`, good)).status, 409);                    // bir marta
+  assert.equal((await db.one("select status from consultations where id = $1", [id])).status, "completed");
+  const m = mail.find(x => x.kind === "reviewDone");
+  assert.equal(m.to, "rv.f@test.uz"); assert.doesNotMatch(m.text, /Summa raqam/);                         // xatda xulosa matni yo‘q
+  const page = await (await cit.get(`/hisob/ish/${id}`)).text();
+  assert.match(page, /Tuzatish kerak/); assert.match(page, /Summa raqam va so‘z bilan farq qiladi/); assert.match(page, /9 000 000 so‘m deb yozing/);
+  assert.ok(!/\sstyle=/.test(page));
+  assert.match(await (await cit.get("/hisob")).text(), /Xulosani o‘qish/);
+  // Xizmat o‘chirilsa — yangi so‘rov rad etiladi
+  assert.equal((await lw.json("/api/lawyer/profile", { name: "Tekshiruv Yurist", phone: "+998 90 222 33 44", kind: "yurist", areas: ["mehnat"], formats: ["online"], reviewPrice: "" })).ok, true);
+  assert.equal((await cit.json("/api/consultations", { lawyer: lid, kind: "review", shareCase: true, case: caseIn })).status, 409);
+});

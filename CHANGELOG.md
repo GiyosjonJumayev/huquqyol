@@ -1,5 +1,16 @@
 # O‘zgarishlar tarixi
 
+## 4.8.0 — 2026-12-04 · «Hujjatni yurist ko‘rib chiqsin» (qat’iy narx)
+- **Yurist profilida yangi xizmat:** hujjat tekshiruvi — narx va muddat (1–10 ish kuni) oldindan belgilanadi, savdolashuv yo‘q.
+  Katalogda belgi va «Xizmat: hujjat tekshiruvi» filtri, profilda xizmatlar jadvalining birinchi qatori.
+- **Fuqaro:** so‘rov formasida «Hujjatimni ko‘rib chiqsin» varianti — reja va ariza avtomatik biriktiriladi (paket bo‘lmasa, variant o‘chiq va sababi yoziladi).
+  So‘rov darhol profil narxi bilan taklif bo‘ladi (brauzer yuborgan narxga ishonilmaydi); «Roziman» — ish sahifasida ham.
+- **Muddat:** fuqaro rozi bo‘lgan kundan ish kunlarida (dushanba–juma, rasmiy bayramlarsiz) hisoblanadi; o‘tib ketsa — belgi.
+- **Yurist xulosasi** (`/hisob/ish/:id#xulosa`): umumiy baho («Topshirsa bo‘ladi» / «Tuzatish kerak»), oddiy tildagi izoh va
+  «qayerda — nima noto‘g‘ri — qanday tuzatish» ro‘yxati (20 tagacha). Bir marta yuboriladi (ikki bosqichli tasdiq), ish «Bajarildi» bo‘ladi,
+  fuqaroga xat (xulosa matnisiz). Oddiy «Bajarildi» va narx o‘zgartirish bu turda yopiq.
+- Xulosa ish ma’lumoti hisoblanadi: faqat ikki ishtirokchi ko‘radi, yopilgan ishlarda 90 kundan keyin o‘chiriladi. Komissiya — mavjud kelishuv oqimi orqali.
+
 ## 4.7.0 — 2026-12-03 · Kompaniya ichida kelishish (tasdiqlash)
 - **«Kelishish» bo‘limi:** shartnoma, xat yoki ichki hujjatni 1–5 hamkasbga yuborish — **navbat bilan** (keyingisi oldingisi tasdiqlagach ko‘radi)
   yoki **bir vaqtda**. Har biri «Tasdiqlayman» (izoh bilan) yoki «Rad etaman» (sabab majburiy) deydi; bitta rad — kelishuv to‘xtaydi.
