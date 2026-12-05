@@ -1918,3 +1918,18 @@ a.tag{text-decoration:none}
 .invclaim{margin-top:8px}
 .invrows td:nth-child(2){width:14%}
 .invrows td:nth-child(3){width:26%}
+
+/* «Savol-javob» (v4.10): yetishmayotgan joylarni bittadan so‘rash */
+.guiderow{margin:8px 0 0}
+.guide{margin:12px 0 18px;border-left:4px solid var(--accent)}
+.guidehead{display:flex;flex-wrap:wrap;gap:8px 12px;align-items:center}
+.guidehead h2{margin:0;flex:1}
+.guidelog{list-style:none;padding:0;margin:12px 0;display:flex;flex-direction:column;gap:8px;max-height:46vh;overflow-y:auto}
+.gmsg{max-width:85%;padding:10px 14px;border-radius:16px;background:var(--chip)}
+.gmsg p{margin:0;white-space:pre-wrap}
+.gmsg.me{align-self:flex-end;background:var(--accent-soft);color:var(--ink)}
+.gmsg.err{background:var(--danger-bg);color:var(--stamp)}
+.gmsg.done{background:var(--accent-soft);font-weight:600}
+.guideopts{display:flex;flex-wrap:wrap;gap:8px;margin:0 0 10px}
+.guideform{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.guideform input{flex:1 1 220px;min-height:44px;padding:8px 12px;border:1px solid var(--field-line, var(--line));border-radius:12px;background:var(--surface);color:var(--ink);font:inherit}

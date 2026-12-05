@@ -16,6 +16,7 @@ import { clean } from "./validate.js";
 import { accessMiddleware, HOME, navFor, roleOf } from "./access.js";
 import { approvedLawyers, recordView, applyToDb, requestConsultation, actConsultation, consultationsFor, adminAct, adminStats, photoQueue, platformStats, caseFor } from "./market.js";
 import { casePage, verifyPage } from "./casePage.js";
+import { guideStep } from "./guide.js";
 import { actInvoice, invoicesOf, invoiceFor, invoiceDoc } from "./invoices.js";
 import { audit } from "./billing.js";
 import { regionOfForm, REGIONS } from "./regions.js";
@@ -174,6 +175,8 @@ app.post("/api/plan", rateLimit({ max: 120, name:"plan" }), (req, res) => {
 });
 
 app.post("/api/document/preview", rateLimit({ max: 240, name:"preview" }), (req, res) => res.json(buildModel(req)));
+// «Savol-javob»: yetishmayotgan maydonni bittadan so‘rash (server hech narsa saqlamaydi)
+app.post("/api/guide", rateLimit({ max: 120, name:"guide" }), wrap(async (req, res) => res.json(await guideStep(req.body))));
 
 app.post("/api/document/:format", rateLimit({ max: 30, name:"file" }), wrap(async (req, res) => {
   const fmt = req.params.format;

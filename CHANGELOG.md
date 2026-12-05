@@ -1,5 +1,15 @@
 # O‘zgarishlar tarixi
 
+## 4.10.0 — 2026-12-05 · «Savol-javob» rejimi (yo‘naltirilgan to‘ldirish)
+- Ariza ekranida **«💬 Savol-javob bilan to‘ldirish»**: arizaga yetishmayotgan ma’lumot bittadan so‘raladi, javob darhol formaga va o‘ngdagi arizaga tushadi.
+- **Nimani so‘rashni kod hal qiladi, AI emas:** tanlangan hujjat shablonidagi bo‘sh joylar (forma tartibida — avval o‘zingiz haqingizda);
+  sud o‘rniga avval tuman so‘raladi (sud tumandan avtomatik aniqlanadi). Bu erkin huquqiy chatbot emas.
+- **Javoblar qoidalar bilan o‘qiladi:** sana («15.09.2026», «15-sentabr», «3 марта», «kecha»), summa («9,5 mln», «800 ming», «9 000 000»;
+  dollar — so‘mda yozishni so‘raydi), son («uch»), telefon, variant (tugma, raqam yoki matn). Noto‘g‘ri javobda nima kerakligi aytiladi va qayta so‘raladi.
+- **AI ixtiyoriy:** kalit bo‘lsa, faqat qoidalar tushunmagan variant/summa/son/sana javobidan SHU maydon qiymatini ajratadi; natija baribir tekshiruvdan o‘tadi.
+  Kalitsiz to‘liq ishlaydi (tugmalar va qoidalar).
+- «O‘tkazib yuborish» («bilmayman» ham), oxirida «O‘tkazib yuborilganlarni qayta so‘rash». Server hech narsa saqlamaydi; uz / кирилл / ru.
+
 ## 4.9.0 — 2026-12-05 · Yurist hisobini onlayn to‘lash (pul to‘g‘ridan-to‘g‘ri yuristga)
 - **Yurist rekvizitlari** (`/hisob/profil#tolov`): Payme va Click to‘lov havolasi (faqat `https://` va rasmiy domenlar: payme.uz / paycom.uz / click.uz),
   bank hisobi (20 raqam), MFO, STIR. Katalogda ko‘rinmaydi — faqat yuborilgan hisobda.

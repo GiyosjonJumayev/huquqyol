@@ -787,6 +787,7 @@ function renderMissing(){
   el.innerHTML = `<span>${esc(n === 0 ? t("allFilled") : t("missingN", { n, list: state.missing.map(x => x.label).join(", ") }))}</span><span class="mbar" aria-hidden="true"><i data-w="${pct}"></i></span>`;
   applyWidths(el);
   $("#dlNote").hidden = n === 0;
+  $("#guideBtn").hidden = n === 0 || !$("#guide").hidden;
   $("#dlNote").textContent = n ? t("dlNote", { n }) : "";
   document.querySelectorAll(".field.need").forEach(f => { f.classList.remove("need"); f.querySelector("[data-k]")?.removeAttribute("aria-required"); });
   state.missing.forEach(x => { const f = document.querySelector(`[data-f="${x.k}"]`); if (f){ f.classList.add("need"); f.querySelector("[data-k]")?.setAttribute("aria-required", "true"); } });
@@ -952,6 +953,71 @@ $("#missing").addEventListener("click", () => {
   if (el){ el.closest("details")?.setAttribute("open", ""); el.scrollIntoView({ block:"center" }); el.focus(); }
 });
 $("#home").addEventListener("click", () => go(1));
+
+/* ---------- «Savol-javob»: yetishmayotgan joylarni bittadan so‘rash (/api/guide) ----------
+   Qaysi joy so‘ralishini server hujjat shablonidan hal qiladi; javob formadagi maydonga yoziladi (oddiy kiritishdek),
+   shuning uchun saqlash, sud, kalkulyator va ko‘rinish odatdagidek yangilanadi. Matnlar faqat textContent orqali. */
+const G = { skip: [], q: null, busy: false };
+function guideBubble(who, text, cls = ""){
+  const li = document.createElement("li");
+  li.className = `gmsg ${who}${cls ? " " + cls : ""}`;
+  const b = document.createElement("span"); b.className = "sr"; b.textContent = t(who === "bot" ? "guideBot" : "guideYou") + ": ";
+  const p = document.createElement("p"); p.textContent = text;
+  li.append(b, p); $("#guideLog").append(li); li.scrollIntoView({ block: "nearest" });
+}
+function guideApply({ k, v }){
+  const el = $("#f_" + k), f = fieldSpec(k);
+  if (!el) { setField(k, v); persist(); onForm(); return; }
+  el.closest("details")?.setAttribute("open", "");
+  el.value = f?.type === "money" ? fmtSum(v) : v;
+  el.dispatchEvent(new Event("input", { bubbles: true }));
+  if (el.tagName === "SELECT" || el.type === "date") el.dispatchEvent(new Event("change", { bubbles: true }));
+}
+function guideShow(d){
+  G.q = d.question;
+  $("#guideLeft").textContent = d.left ? t("guideLeft", { n: d.left }) : "";
+  const opts = $("#guideOpts"); opts.replaceChildren(); opts.hidden = true;
+  $("#guideAgain").hidden = !(d.done && G.skip.length);
+  $("#guideForm").hidden = !!d.done;
+  if (d.done){ guideBubble("bot", t(d.left || G.skip.length ? "guideDoneSkip" : "guideDone"), "done"); return; }
+  if (!d.retry) guideBubble("bot", [d.question.text, d.question.hint].filter(Boolean).join(" "));
+  if (d.question.options){
+    opts.setAttribute("aria-label", d.question.label);
+    opts.append(...d.question.options.map(o => { const b = document.createElement("button"); b.type = "button"; b.className = "btn ghost sm"; b.textContent = o.text; b.dataset.v = o.v; return b; }));
+    opts.hidden = false;
+  }
+  const inp = $("#guideIn"); inp.value = "";
+  inp.inputMode = ["money", "int"].includes(d.question.type) ? "numeric" : d.question.type === "phone" ? "tel" : "text";
+  (d.question.options ? opts.querySelector("button") : inp)?.focus();
+}
+async function guideStep(answer){
+  if (G.busy) return; G.busy = true;
+  try {
+    let d = await getJSON("/api/guide", { ...docRequest(), skip: G.skip, answer });
+    G.skip = d.skip;
+    if (d.retry) guideBubble("bot", d.retry.message, "err");
+    if (d.set){ guideApply(d.set); d = await getJSON("/api/guide", { ...docRequest(), skip: G.skip }); G.skip = d.skip; }   // tuman → sud kabi bog‘liq joylar brauzerda yangilangach
+    guideShow(d);
+  } catch (e){ guideBubble("bot", e.message, "err"); }
+  finally { G.busy = false; }
+}
+function guideAnswer(text, shown = text, skip = false){
+  if (!G.q || G.busy) return;
+  guideBubble("me", skip ? t("guideSkipped") : shown);
+  guideStep({ k: G.q.k, text, skip });
+}
+$("#guideBtn").addEventListener("click", () => {
+  const g = $("#guide"); g.hidden = false; $("#guideBtn").hidden = true; $("#guideBtn").setAttribute("aria-expanded", "true");
+  $("#guideLog").replaceChildren(); G.skip = []; G.q = null;
+  g.scrollIntoView({ block: "start" }); guideStep();
+});
+$("#guideClose").addEventListener("click", () => {
+  $("#guide").hidden = true; $("#guideBtn").setAttribute("aria-expanded", "false"); $("#guideBtn").hidden = !state.missing.length; $("#guideBtn").focus?.();
+});
+$("#guideForm").addEventListener("submit", e => { e.preventDefault(); const v = $("#guideIn").value.trim(); if (v) guideAnswer(v); else $("#guideIn").focus(); });
+$("#guideSkip").addEventListener("click", () => guideAnswer("", "", true));
+$("#guideOpts").addEventListener("click", e => { const b = e.target.closest("button[data-v]"); if (b) guideAnswer(b.dataset.v, b.textContent); });
+$("#guideAgain").addEventListener("click", () => { G.skip = []; $("#guideAgain").hidden = true; guideStep(); });
 // Navbar: hisob holati (bosh sahifa keshlanadi, shuning uchun alohida so‘rov) va ochiladigan menyular
 fetch("/api/me", { credentials:"same-origin" }).then(r => r.ok ? r.json() : null).then(d => applyNavState(d, t)).catch(() => {});
 document.addEventListener("click", e => { document.querySelectorAll("details.navdd[open]").forEach(d => { if (!d.contains(e.target) || e.target.closest(".ddpanel a, .ddpanel button")) d.removeAttribute("open"); }); });

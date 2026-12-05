@@ -57,7 +57,7 @@ export const PAGES = [
 export const API = [
   // Fuqaro oqimi va ochiq ma’lumot — hamma uchun (hisobsiz ham)
   ...["/api/health", "/api/meta", "/api/stats", "/api/stats.csv", "/api/courts", "/api/me"].map(path => ({ method: "GET", path, roles: ALL })),
-  ...["/api/analyze", "/api/plan", "/api/document/preview", "/api/document/:format", "/api/custom/:format", "/api/photo",
+  ...["/api/analyze", "/api/plan", "/api/guide", "/api/document/preview", "/api/document/:format", "/api/custom/:format", "/api/photo",
       "/api/auth/register", "/api/auth/login", "/api/auth/logout", "/api/auth/forgot", "/api/auth/reset", "/api/auth/confirm", "/api/auth/link", "/api/auth/link/use"].map(path => ({ method: "POST", path, roles: ALL })),
   { method: "GET", path: "/api/ready", roles: ALL },
   // Provayder serverlari chaqiradi: imzo / Basic kalit handler ichida tekshiriladi (server/payGateways.js)

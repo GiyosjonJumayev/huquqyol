@@ -23,7 +23,7 @@ text come from code + verified templates. The app must work fully with no API ke
 npm ci
 cp .env.example .env     # Windows: copy .env.example .env ; set NODE_ENV=development, TRUST_PROXY= (empty)
 npm run dev              # http://localhost:3000 (auto-restart)
-npm test                 # node:test, must stay green (203 tests; 32 DB tests skip without TEST_DATABASE_URL). With a DB run files sequentially: node --test --test-concurrency=1 test/*.test.js
+npm test                 # node:test, must stay green (207 tests; 32 DB tests skip without TEST_DATABASE_URL). With a DB run files sequentially: node --test --test-concurrency=1 test/*.test.js
 npm run test:e2e         # 15 browser tests incl. axe and navbar overlap per role; npm i --no-save playwright && npx playwright install chromium (or CHROME_PATH=…)
 npm run bot              # Telegram bot (long polling); needs TELEGRAM_BOT_TOKEN in .env
 npm run kb               # rebuild server/kb/*.json from scripts/*.py (Windows: python scripts/build-kb.py server/kb)
@@ -101,6 +101,10 @@ become admin), `AI_PROVIDER` (anthropic|gemini; default = whichever key is set, 
   `lawyer_profiles.payout`, private); HuquqYo‘l is not a payment agent and never holds funds. Table `invoices` (items, server-computed amount, payout snapshot,
   status sent → claimed → paid | cancelled). `POST /api/consultations/:id/invoice` (lawyer, agreed/completed), `POST /api/invoices/:id/claim|confirm|reject|cancel`
   (response `state`), PDF/Word `/hisob/hisobvaraq/:id/:fmt` via `feeDocs.js`. Mails invoice / invoiceClaim / invoicePaid / invoiceReject.
+- Guided mode «Savol-javob» (v4.10): `server/guide.js`, `POST /api/guide` {scenario, recipient, form, triggerDate, skip[], answer:{k, text, skip}}
+  → {set, retry, question, left, done, skip}. Next field = `documentModel().missing` sorted by `fieldsOf` order (district before court); answers parsed by rules
+  (`parseDate`, `parseMoney`, `parseInt0`, `parseOption`), AI only as a fallback for select/money/int/date and always re-validated by `vForm`. Stateless.
+  UI in `public/app.js` (`#guide`, writes into `#f_<k>` and dispatches input). Roadmap item 1 is done.
 - Courts by district: `server/kb/courts.json` (+ `public/courts.js`, `GET /api/courts`).
 - Statistics: `server/stats.js` (counts only; per-day: active users, domains, scenarios, region from the form's district via `server/regions.js`, photo reads, cases sent to lawyers) → `report({ period })` for 7/30/90/365 days vs the previous period. Page `server/statsPage.js` (`/statistika?davr=`), `GET /api/stats?davr=`, `GET /api/stats.csv`. Never store text, IP, or addresses.
 - Case handoff: citizen sends plan + application data to a chosen lawyer (`POST /api/consultations` with `shareCase:true, case:{…}` built in `public/account.js` from localStorage). Stored in `consultations.case_data` (validated per field), visible only to the two parties at `/hisob/ish/:id` (`server/casePage.js`, DOCX/PDF at `/hisob/ish/:id/:fmt`). Withdraw: `/api/consultations/:id/withdraw`; wiped on decline/cancel and 90 days after closing (`server/jobs.js`).
@@ -142,8 +146,7 @@ Verified still correct: CB rate 14% (kept 2026-11-04; next meeting 2026-12-16), 
 ## Roadmap (remaining)
 Done: general appeal builder (`murojaat_umumiy`: ariza/taklif/shikoyat), mediation step + letter (MK 560 pause for labour only),
 Telegram bot (long polling), accounts, lawyer catalog + Pro cabinet, plans, OCR.
-1. **Guided chat mode** — user writes freely; AI asks only for missing fields (from scenario `fields` spec), one question at a time;
-   output is the same deterministic plan + document. Button-driven fallback without API key. NOT a free-form legal chatbot.
+1. ~~Guided chat mode~~ — done in v4.10 («Savol-javob»).
 2. Bot: opt-in deadline reminders (store only chat_id + date, never case text); HTTPS webhook for production.
 3. Pitch/demo update around Track 1 problems #1 and #3 + LexAI comparison slide.
 
