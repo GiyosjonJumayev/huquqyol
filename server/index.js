@@ -153,7 +153,7 @@ function metaOf(lang){
     scenarios: SCENARIOS.map(s => ({
       id:s.id, domain:s.domain, title:s.title, card:s.card, short:s.short, trigger:s.trigger,
       docs: s.docs.map(d => ({ id:d.id, label:d.label, howto:d.howto, office:d.office || null })), fields: s.fields, calc: s.calc?.type || null, deadline: s.deadline,
-      court: s.court || null, whereTo: s.whereTo || null
+      court: s.court || null, whereTo: s.whereTo || null, partyField: s.partyField || null
     }))
   });
 }

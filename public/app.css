@@ -1933,3 +1933,18 @@ a.tag{text-decoration:none}
 .guideopts{display:flex;flex-wrap:wrap;gap:8px;margin:0 0 10px}
 .guideform{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
 .guideform input{flex:1 1 220px;min-height:44px;padding:8px 12px;border:1px solid var(--field-line, var(--line));border-radius:12px;background:var(--surface);color:var(--ink);font:inherit}
+
+/* Ishlar tarixi va ovoz (v4.11) */
+.history{margin:0 0 14px}
+.history summary{cursor:pointer;font-weight:600;min-height:44px;display:flex;align-items:center;gap:8px}
+.history .cnt{background:var(--chip);border-radius:999px;padding:0 9px;font-size:.85em}
+.histlist{list-style:none;padding:0;margin:8px 0 0;display:grid;gap:8px}
+.histlist li{display:flex;flex-wrap:wrap;gap:8px 12px;align-items:center;justify-content:space-between;padding:10px 14px;border:1px solid var(--line);border-radius:14px;background:var(--surface)}
+.histlist .acts{display:flex;gap:6px}
+#micBtn.rec,.micsm.rec{border-color:var(--stamp);color:var(--stamp)}
+#micBtn.rec svg,.micsm.rec svg{animation:micpulse 1.2s ease-in-out infinite}
+@keyframes micpulse{50%{opacity:.35}}
+@media (prefers-reduced-motion:reduce){#micBtn.rec svg,.micsm.rec svg{animation:none}}
+.micsm{min-width:44px;min-height:44px;padding:0 10px}
+.micsm svg{width:20px;height:20px}
+.voicenote{margin:4px 0 0}

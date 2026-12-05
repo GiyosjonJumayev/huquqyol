@@ -578,3 +578,42 @@ test("Suhbat kiritish: yordamchi xabari, Shift+Enter — yangi qator, tez tanlas
   assert.deepEqual(await audit(m), []);
   await p.context().close(); await m.context().close();
 });
+
+test("Mening ishlarim va savol-javob: ishlar tarixda, eskisini ochish, o‘chirish; savol-javob arizani to‘ldiradi", { skip }, async () => {
+  const p = await page();
+  await p.goto(base);
+  await p.click("[data-domain='mehnat']");
+  await p.click("[data-case='ish_haqi']");
+  await p.waitForSelector("#c_amount");
+  await p.goto(base);
+  await p.waitForSelector("#history:not([hidden])");
+  await p.click("#resumeNew");                                                  // yangi ish — eskisi tarixda qoladi
+  await p.click("[data-domain='fuqarolik']");
+  await p.waitForSelector(".cta [data-go='3']");
+  await p.goto(base);
+  await p.click("#histBox > summary");
+  assert.equal(await p.locator("#histList li").count(), 2);
+  await p.locator("#histList li").filter({ hasText: /Ish haqi/ }).locator("[data-hopen]").click();
+  await p.waitForSelector("#c_amount");
+  assert.equal(await p.evaluate(() => location.hash), "#reja");
+  // Savol-javob: birinchi savol — F.I.Sh.; javob formaga tushadi; noto‘g‘ri telefon qayta so‘raladi
+  await p.click(".cta [data-go='3']");
+  await p.click("#guideBtn");
+  await p.waitForSelector("#guideLog li");
+  assert.match(await p.textContent("#guideLog li:last-child"), /F\.I\.Sh\./);
+  await p.fill("#guideIn", "Karimov Aziz Botirovich"); await p.press("#guideIn", "Enter");
+  await p.waitForFunction(() => document.querySelector("#f_fio").value === "Karimov Aziz Botirovich");
+  await p.fill("#guideIn", "Toshkent sh., Chilonzor t."); await p.press("#guideIn", "Enter");
+  await p.waitForFunction(() => /Telefon/.test(document.querySelector("#guideLog li:last-child")?.textContent || ""));
+  await p.fill("#guideIn", "salom"); await p.press("#guideIn", "Enter");
+  await p.waitForSelector("#guideLog li.err");
+  assert.deepEqual(await audit(p), []);
+  // O‘chirish: tasdiq oynasi, ro‘yxatda bitta qoladi
+  await p.goto(base);
+  await p.click("#histBox > summary");
+  await p.locator("#histList li").filter({ hasText: /Ish haqi/ }).locator("[data-hdel]").click();
+  await p.click("#dlgOk");
+  await p.waitForFunction(() => document.querySelectorAll("#histList li").length === 1);
+  assert.deepEqual(p.errors, []);
+  await p.context().close();
+});

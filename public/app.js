@@ -18,6 +18,16 @@ const store = {
   save(v){ try { localStorage.setItem(KEY, JSON.stringify(v)); } catch {} },
   clear(){ try { localStorage.removeItem(KEY); } catch {} }
 };
+// Ishlar tarixi: oxirgi 10 ta ish (faqat shu brauzerda). KEY — joriy ish (yuristga yuborish ham shundan oladi).
+const HKEY = "huquqyol:cases", HMAX = 10;
+const hist = {
+  load(){ try { const a = JSON.parse(localStorage.getItem(HKEY)); return Array.isArray(a) ? a.filter(x => x && x.id && x.data?.scn) : []; } catch { return []; } },
+  save(a){ try { localStorage.setItem(HKEY, JSON.stringify(a.slice(0, HMAX))); } catch {} },
+  put(id, data){ const a = hist.load().filter(x => x.id !== id); a.unshift({ id, at: Date.now(), data }); hist.save(a); },
+  del(id){ hist.save(hist.load().filter(x => x.id !== id)); },
+  clear(){ try { localStorage.removeItem(HKEY); } catch {} }
+};
+const newCaseId = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
 const providerName = p => p === "gemini" ? "Gemini" : "Claude";          // AI tahlil belgisi: «AI tahlil (Gemini)» / «(Claude)»
 function announce(msg){ const l = $("#live"); l.textContent = ""; setTimeout(() => { l.textContent = msg; }, 30); }
 function toast(msg){ document.querySelectorAll(".toast").forEach(x => x.remove()); const t = document.createElement("div"); t.className = "toast"; t.textContent = msg; ($("#main") || document.body).append(t); announce(msg); setTimeout(() => t.remove(), Math.max(2800, msg.length * 70)); }
@@ -68,8 +78,14 @@ function setLang(l){
 
 // Ariza beruvchi ma’lumotlari (F.I.Sh., manzil, telefon) umumiy; qolgan maydonlar har bir holat uchun alohida saqlanadi,
 // shunda bir holatdagi «summa» boshqasiga o‘tib ketmaydi.
-const state = { meta:null, analysis:null, scn:null, plan:null, trigger:null, recipient:null, applicant:{}, formByScn:{}, evidence:[], blocks:[], missing:[], domain:null };
-const persist = () => state.meta && store.save({ analysis:state.analysis, scn:state.scn, trigger:state.trigger, recipient:state.recipient, applicant:state.applicant, formByScn:state.formByScn, evidence:state.evidence, at:Date.now() });
+const state = { meta:null, caseId:null, analysis:null, scn:null, plan:null, trigger:null, recipient:null, applicant:{}, formByScn:{}, evidence:[], blocks:[], missing:[], domain:null };
+function persist(){
+  if (!state.meta) return;
+  if (state.scn && !state.caseId) state.caseId = newCaseId();
+  const v = { caseId:state.caseId, analysis:state.analysis, scn:state.scn, trigger:state.trigger, recipient:state.recipient, applicant:state.applicant, formByScn:state.formByScn, evidence:state.evidence, at:Date.now() };
+  store.save(v);
+  if (v.scn) hist.put(v.caseId, v);
+}
 const scenarioMeta = id => state.meta.scenarios.find(s => s.id === id);
 const isApplicant = k => state.meta.applicant.some(f => f.k === k);
 const form = () => ({ ...state.applicant, ...(state.formByScn[state.scn] || {}) });
@@ -84,6 +100,7 @@ function go(n, { push = true } = {}){
   if (n > 1 && !state.plan) n = 1;
   if (isSpeaking()) ttsStop();                              // boshqa sahifaga o‘tganda o‘qish to‘xtaydi
   [1,2,3].forEach(i => { $("#v" + i).hidden = i !== n; });
+  $("#history").hidden = n !== 1 || !hist.load().length; if (n === 1) renderHistory();
   $("#stepsNav").hidden = n === 1;                         // bosh sahifada qadamlar pastdagi «Qanday ishlaydi» qatorida
   document.querySelectorAll(".stepper button").forEach(b => {
     const i = Number(b.dataset.go);
@@ -138,11 +155,56 @@ function renderResume(saved){
     <span class="acts"><button class="btn primary sm" type="button" id="resumeGo">${t("resumeGo")}</button><button class="btn ghost sm" type="button" id="resumeNew">${t("resumeNew")}</button></span>`;
   el.hidden = false;
   $("#resumeGo").onclick = async () => { el.hidden = true; Object.assign(state, saved); await refreshPlan(true); renderDocView(); go(2); };
-  $("#resumeNew").onclick = async () => {
-    if (!await confirmAction({ title:t("newT"), text:t("newP"), ok:t("del") })) return;
-    el.hidden = true; store.clear(); state.formByScn = {}; $("#problem").focus();
-  };
+  $("#resumeNew").onclick = () => { el.hidden = true; store.clear(); state.formByScn = {}; state.caseId = null; renderHistory(); $("#problem").focus(); };
+  renderHistory();
 }
+// «Mening ishlarim»: har bir ish — holat, qarshi tomon, sana, to‘ldirilgan maydonlar; ochish va o‘chirish
+const fmtWhen = ms => { const d = new Date(ms), z = n => String(n).padStart(2, "0"); return `${z(d.getDate())}.${z(d.getMonth() + 1)}.${d.getFullYear()}, ${z(d.getHours())}:${z(d.getMinutes())}`; };
+function caseTitle(d){
+  const s = scenarioMeta(d.scn); if (!s) return "";
+  const party = s.partyField && d.formByScn?.[d.scn]?.[s.partyField];
+  return party ? `${s.title} — ${party}` : s.title;
+}
+function renderHistory(){
+  const box = $("#history"), cur = store.load()?.caseId;
+  const list = hist.load().filter(x => scenarioMeta(x.data.scn));
+  box.hidden = !list.length;
+  if (!list.length) return;
+  $("#histN").textContent = String(list.length);
+  $("#histList").replaceChildren(...list.map(x => {
+    const li = document.createElement("li"), d = x.data;
+    const filled = Object.values({ ...(d.applicant || {}), ...(d.formByScn?.[d.scn] || {}) }).filter(v => v !== "" && v != null).length;
+    const main = document.createElement("div");
+    const b = document.createElement("b"); b.textContent = caseTitle(d);
+    const meta = document.createElement("span"); meta.className = "small muted"; meta.textContent = `${fmtWhen(x.at)} · ${t("histFilled", { n: filled })}`;
+    main.append(b, document.createElement("br"), meta);
+    if (x.id === cur){ const tag = document.createElement("span"); tag.className = "tag"; tag.textContent = t("histNow"); main.append(" ", tag); }
+    const acts = document.createElement("span"); acts.className = "acts";
+    const open = Object.assign(document.createElement("button"), { type: "button", className: "btn primary sm", textContent: t("histOpen") });
+    open.dataset.hopen = x.id; open.setAttribute("aria-label", `${t("histOpen")}: ${caseTitle(d)}`);
+    const del = Object.assign(document.createElement("button"), { type: "button", className: "btn ghost sm", textContent: t("histDel") });
+    del.dataset.hdel = x.id; del.setAttribute("aria-label", `${t("histDel")}: ${caseTitle(d)}`);
+    acts.append(open, del); li.append(main, acts); return li;
+  }));
+}
+$("#histList").addEventListener("click", async e => {
+  const o = e.target.closest("[data-hopen]"), d = e.target.closest("[data-hdel]");
+  if (o){
+    const x = hist.load().find(h => h.id === o.dataset.hopen); if (!x) return renderHistory();
+    $("#resume").hidden = true;
+    Object.assign(state, { analysis:null, trigger:null, recipient:null, evidence:[], ...x.data, caseId: x.id });
+    store.save({ ...x.data, caseId: x.id });
+    document.body.classList.add("busy");
+    try { await refreshPlan(true); renderDocView(); go(2); } finally { document.body.classList.remove("busy"); }
+  }
+  if (d){
+    const x = hist.load().find(h => h.id === d.dataset.hdel); if (!x) return renderHistory();
+    if (!await confirmAction({ title: t("histDelT"), text: t("histDelP", { t: caseTitle(x.data) }), ok: t("del") })) return;
+    hist.del(x.id);
+    if (store.load()?.caseId === x.id){ store.clear(); state.caseId = null; $("#resume").hidden = true; }
+    renderHistory(); toast(t("histDeleted"));
+  }
+});
 
 function setAskErr(msg){
   const err = $("#askErr");
@@ -188,6 +250,7 @@ async function openCase(a){
   $("#resume").hidden = true;
   if (a.scenario === "boshqa"){ renderOut(); return; }
   const m = scenarioMeta(a.scenario), facts = a.facts || {};
+  if (a.scenario !== state.scn) state.caseId = null;                     // boshqa holat — tarixda yangi ish
   state.scn = a.scenario;
   state.trigger = defaultTrigger(m, facts);
   const own = state.formByScn[state.scn] ||= {};
@@ -1160,29 +1223,44 @@ $("#problem").addEventListener("input", e => {
   h.textContent = n > 3000 ? t("charCount", { n }) : t("askHint");
 });
 
-// Ovoz bilan kiritish (brauzer qo‘llasa). Matn tahrirlash uchun maydonga yoziladi, avtomatik yuborilmaydi.
+// Ovoz bilan kiritish (brauzer qo‘llasa). Matn maydonga yoziladi, avtomatik yuborilmaydi.
+// Birinchi marta: ovoz brauzer xizmati orqali matnga aylanishi haqida ogohlantirish (HuquqYo‘l ovozni saqlamaydi).
+// Yozish 2 daqiqadan keyin o‘zi to‘xtaydi; bir vaqtda faqat bitta mikrofon ishlaydi.
 const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
-if (SR){
-  const mic = $("#micBtn"); mic.hidden = false;
-  let rec = null;
-  const stop = () => { rec?.stop(); };
-  mic.addEventListener("click", () => {
-    if (rec) return stop();
-    rec = new SR();
+const VOICE_OK = "huquqyol:voiceok";
+let voice = null;
+async function voiceConsent(){
+  try { if (localStorage.getItem(VOICE_OK) === "1") return true; } catch {}
+  const ok = await confirmAction({ title: t("voiceConsentT"), text: t("voiceConsentP"), ok: t("voiceConsentOk") });
+  if (ok) try { localStorage.setItem(VOICE_OK, "1"); } catch {}
+  return ok;
+}
+function bindMic(btn, box, { label } = {}){
+  btn.hidden = false;
+  const idle = label?.textContent;
+  const setOn = on => { btn.setAttribute("aria-pressed", String(on)); btn.classList.toggle("rec", on); if (label) label.textContent = on ? t("voiceStop") : idle; };
+  btn.addEventListener("click", async () => {
+    if (voice){ const mine = voice.btn === btn; voice.rec.stop(); if (mine) return; }
+    if (!await voiceConsent()) return;
+    const rec = new SR(), before = box.value.trim();
     rec.lang = LANG === "ru" ? "ru-RU" : "uz-UZ";
     rec.interimResults = true; rec.continuous = true;
-    const box = $("#problem"), before = box.value.trim();
+    const limit = setTimeout(() => { rec.stop(); toast(t("voiceLimit")); }, 120_000);
     rec.onresult = ev => {
       const said = [...ev.results].map(r => r[0].transcript).join(" ").trim();
-      box.value = (before ? before + " " : "") + said;
-      box.dispatchEvent(new Event("input"));
+      box.value = ((before ? before + " " : "") + said).slice(0, Number(box.maxLength) > 0 ? box.maxLength : 4000);
+      box.dispatchEvent(new Event("input", { bubbles: true }));
     };
     rec.onerror = ev => { if (ev.error !== "aborted" && ev.error !== "no-speech") toast(t("voiceErr")); };
-    rec.onend = () => { rec = null; mic.setAttribute("aria-pressed", "false"); box.focus(); };
-    try { rec.start(); mic.setAttribute("aria-pressed", "true"); announce(t("voiceOn")); }
-    catch { rec = null; toast(t("voiceErr")); }
+    rec.onend = () => { clearTimeout(limit); if (voice?.rec === rec) voice = null; setOn(false); box.focus(); };
+    try { rec.start(); voice = { rec, btn }; setOn(true); announce(t("voiceOn")); }
+    catch { clearTimeout(limit); voice = null; toast(t("voiceErr")); }
   });
 }
+if (SR){
+  bindMic($("#micBtn"), $("#problem"), { label: $("#micBtn span") });
+  bindMic($("#guideMic"), $("#guideIn"));
+} else if (matchMedia("(pointer: coarse)").matches) $("#voiceKb").hidden = false;     // telefon: klaviaturadagi 🎤
 // Enter — yuborish, Shift+Enter — yangi qator (IME bilan yozilayotganda emas)
 $("#problem").addEventListener("keydown", e => { if (e.key === "Enter" && !e.shiftKey && !e.isComposing){ e.preventDefault(); analyze(); } });
 $("#problem").addEventListener("input", syncSend);
@@ -1206,7 +1284,7 @@ $("#dlgNo").addEventListener("click", () => $("#dlg").close("no"));
 $("#problem").addEventListener("input", () => { if (!$("#askErr").hidden) setAskErr(""); });
 $("#wipe").addEventListener("click", async () => {
   if (!await confirmAction({ title:t("wipeT"), text:t("wipeP"), ok:t("del") })) return;
-  store.clear(); try { localStorage.removeItem("huquqyol:v1"); } catch {} state.applicant = {}; state.formByScn = {}; toast(t("wiped")); setTimeout(() => { location.href = location.pathname; }, 600); });
+  store.clear(); hist.clear(); try { localStorage.removeItem("huquqyol:v1"); localStorage.removeItem(VOICE_OK); } catch {} state.applicant = {}; state.formByScn = {}; toast(t("wiped")); setTimeout(() => { location.href = location.pathname; }, 600); });
 
 /* ---------- Oflayn (PWA) ---------- */
 if ("serviceWorker" in navigator && (location.protocol === "https:" || location.hostname === "localhost")){
@@ -1221,6 +1299,8 @@ try {
   state.meta = embedded ? JSON.parse(embedded.textContent) : await getJSON("/api/meta?lang=" + LANG);
   renderStart();
   const saved = store.load();
+  // Eski versiyadan: joriy ish tarixga bir marta qo‘shiladi
+  if (saved?.scn && !saved.caseId){ saved.caseId = newCaseId(); store.save(saved); hist.put(saved.caseId, saved); }
   if (saved){ state.applicant = saved.applicant || {}; state.formByScn = saved.formByScn || {}; }
   const want = location.hash.slice(1);
   if (saved?.scn && scenarioMeta(saved.scn) && (want === "reja" || want === "ariza")){
@@ -1229,7 +1309,7 @@ try {
     go(want === "ariza" ? 3 : 2, { push:false });
   } else {
     history.replaceState(null, "", "#vaziyat");
-    renderResume(saved);
+    renderResume(saved); renderHistory();
     const direct = new URLSearchParams(location.search).get("holat");            // yurist kabinetidan: /?holat=ish_haqi
     if (direct && scenarioMeta(direct)){ history.replaceState(null, "", location.pathname + "#vaziyat"); pickCase(direct); }
   }

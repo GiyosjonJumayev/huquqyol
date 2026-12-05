@@ -1,5 +1,15 @@
 # O‘zgarishlar tarixi
 
+## 4.11.0 — 2026-12-05 · «Mening ishlarim» va ovozli kiritish
+- **Ishlar tarixi:** bosh sahifada «Mening ishlarim» — oxirgi 10 ta ish (holat, qarshi tomon, sana, to‘ldirilgan maydonlar soni), «Ochish» va «O‘chirish» (tasdiq bilan).
+  Faqat shu brauzerda (`huquqyol:cases`), serverga yuborilmaydi. «Yangidan boshlash» endi eski ishni o‘chirmaydi — u tarixda qoladi.
+  Boshqa holat tahlil qilinsa — yangi ish. «Ma’lumotlarimni o‘chirish» tarixni ham tozalaydi. Eski versiyadagi joriy ish tarixga avtomatik o‘tadi.
+- **Ovoz:** birinchi marta ishlatishda ogohlantirish — ovoz brauzer xizmati orqali matnga aylanadi (Chrome/Edge — Google/Microsoft), HuquqYo‘l ovozni saqlamaydi,
+  shaxsiy raqamlarni klaviaturada yozish tavsiya etiladi. Yozish holati (tugma «To‘xtatish», qizil va miltillovchi; harakat kamaytirilganda — miltillamaydi),
+  2 daqiqadan keyin avtomatik to‘xtaydi, bir vaqtda bitta mikrofon. «Savol-javob»da ham mikrofon tugmasi.
+  Brauzer qo‘llamasa (telefonda) — klaviaturadagi 🎤 haqida maslahat.
+- Maxfiylik sahifasi: savol-javob, tarix va ovoz haqida jumla (uz/ru). E2E: yangi test (tarix + savol-javob + axe).
+
 ## 4.10.0 — 2026-12-05 · «Savol-javob» rejimi (yo‘naltirilgan to‘ldirish)
 - Ariza ekranida **«💬 Savol-javob bilan to‘ldirish»**: arizaga yetishmayotgan ma’lumot bittadan so‘raladi, javob darhol formaga va o‘ngdagi arizaga tushadi.
 - **Nimani so‘rashni kod hal qiladi, AI emas:** tanlangan hujjat shablonidagi bo‘sh joylar (forma tartibida — avval o‘zingiz haqingizda);
