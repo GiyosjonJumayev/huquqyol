@@ -1749,3 +1749,187 @@ fieldset.seg legend{font-weight:600;font-size:calc(13.5px * var(--fs));margin-ri
 .histlist .when{font-family:var(--f-mono);font-size:calc(12.5px * var(--fs));color:var(--muted);min-width:22ch}
 .impbox ul.err{margin:0;padding-left:1.2em}
 .cfilter .check{flex:0 0 auto}
+
+/* ---------- Huquqiy holat (v4.4) ---------- */
+.health{margin:14px 0;padding:18px}
+.hlhead{display:flex;gap:16px;align-items:center;margin-bottom:10px}
+.hlhead h2{margin:0 0 2px}
+.hlscore{flex:0 0 auto;display:grid;place-items:center;align-content:center;width:84px;height:84px;border-radius:50%;border:6px solid var(--ok);font-family:var(--f-display);line-height:1}
+.hlscore span{font-size:28px;font-weight:700}
+.hlscore small{font-size:12px;color:var(--muted)}
+.health.mid .hlscore{border-color:var(--warn)}
+.health.low .hlscore{border-color:var(--terra)}
+.hltag{font-family:var(--f-body);font-size:calc(13px * var(--fs));padding:2px 10px;border-radius:999px;background:var(--accent-soft);color:var(--accent-ink);vertical-align:middle}
+.health.mid .hltag,.health.low .hltag{background:var(--danger-bg);color:var(--ink)}
+.hllist{list-style:none;margin:0;padding:0;display:grid;gap:6px}
+.hllist li{display:flex;gap:10px;align-items:baseline}
+.hllist li > span:first-child{flex:0 0 22px;height:22px;display:grid;place-items:center;border-radius:50%;font-weight:700;font-size:13px;background:var(--accent-soft);color:var(--accent-ink)}
+.hllist li.bad > span:first-child{background:var(--danger-bg);color:var(--terra)}
+@media (max-width:560px){.hlhead{flex-direction:column;align-items:flex-start}}
+
+/* ---------- Yurist: vaqt va hisob-kitob (v4.4) ---------- */
+.ktimer{margin:14px 0}
+.ktimer.on{border-color:var(--accent);background:var(--accent-soft)}
+.ktimer h2{margin:0 0 4px}
+.ktime{font-family:var(--f-mono);font-size:calc(34px * var(--fs));font-weight:600;letter-spacing:1px;margin:4px 0 8px;color:var(--accent-ink)}
+.kfees{align-items:start;gap:14px}
+.kfees .card{margin:0}
+.ftable td.acts{white-space:nowrap}
+a.stattile{color:var(--ink);text-decoration:none}
+a.stattile:hover{border-color:var(--accent)}
+.tag.ok{background:var(--accent-soft);color:var(--accent)}
+.tag.alert{background:var(--danger-bg);color:var(--stamp)}
+.kabstats{grid-template-columns:repeat(auto-fit,minmax(150px,1fr))}
+
+/* ---------- Ish xonasi (v4.5) ---------- */
+.ctrack ol{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;counter-reset:none}
+.ctrack li{display:flex;align-items:center;gap:8px;padding:8px 10px;border:1px solid var(--line);border-radius:999px;background:var(--surface);color:var(--muted);font-size:calc(13.5px * var(--fs));min-width:0}
+.ctrack li > span:last-child{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.ctrack .dot{flex:0 0 24px;height:24px;display:grid;place-items:center;border-radius:50%;background:var(--chip);color:var(--ink);font-weight:700;font-size:12px}
+.ctrack li.done{color:var(--ink)}
+.ctrack li.done .dot{background:var(--accent-soft);color:var(--accent-ink)}
+.ctrack li.now{border-color:var(--accent);color:var(--ink);font-weight:600}
+.ctrack li.now .dot{background:var(--accent);color:var(--on-sem)}
+.ctrack.closed li{opacity:.6}
+.ctrack p{margin:6px 0 0}
+@media (max-width:640px){.ctrack ol{grid-template-columns:repeat(2,minmax(0,1fr))}}
+.room{display:grid;gap:8px}
+.room h2{margin:0}
+.msgs{list-style:none;margin:0;padding:10px;display:flex;flex-direction:column;gap:10px;max-height:min(60vh,520px);overflow-y:auto;background:var(--bg);border:1px solid var(--line);border-radius:14px}
+.msgs:empty{display:none}
+.cmsg{max-width:min(78%,560px);padding:10px 14px;border-radius:16px;background:var(--surface);border:1px solid var(--line)}
+.cmsg.mine{align-self:flex-end;background:var(--accent-soft);border-color:transparent;border-bottom-right-radius:4px}
+.cmsg.theirs{align-self:flex-start;border-bottom-left-radius:4px}
+.cmsg.upd{border-left:4px solid var(--saffron)}
+.cmsg p{margin:0}
+.cmsg .mmeta{font-size:calc(12.5px * var(--fs));color:var(--muted);margin-bottom:4px}
+.cmsg .mstage{margin-bottom:4px}
+.cmsg .mread{color:var(--accent)}
+.chatform{display:grid;gap:8px}
+.chatform textarea{min-height:84px;resize:vertical}
+.chatform .rowbtn{justify-content:flex-end;margin:0}
+@media (max-width:560px){.cmsg{max-width:92%}}
+.btn .cnt{display:inline-block;min-width:22px;margin-left:4px;padding:0 7px;border-radius:99px;font-size:calc(12px * var(--fs));text-align:center;background:var(--stamp);color:var(--on-sem)}
+.msgs > li.cmsg{display:block}
+.cmsg .mread{font-weight:600}
+.ctrack li.done .dot{background:var(--accent);color:var(--on-sem)}
+
+/* E-IMZO (v4.6): ish sahifasidagi imzolar, imzolash oynasi, /imzo tekshirish sahifasi */
+.esign .sigs{list-style:none;margin:12px 0;padding:0;display:grid;gap:10px}
+.esign .sig{padding:12px 14px;border:1px solid var(--line);border-radius:14px;background:var(--bg)}
+.esign .sig.st-valid{border-color:var(--accent)}
+.esign .sig code,.vres code{font-size:calc(13px * var(--fs));letter-spacing:.04em}
+.esigndlg{width:min(560px,calc(100vw - 32px))}
+.esigndlg .esstate{min-height:1.4em;margin:8px 0 12px;color:var(--ink)}
+.esigndlg .esstate.err{color:var(--stamp)}
+.esigndlg .esstate.ok{color:var(--accent);font-weight:600}
+.eskeys{border:0;margin:0 0 12px;padding:0;display:grid;gap:8px;max-height:min(50vh,360px);overflow-y:auto}
+.eskeys legend{font-weight:600;margin-bottom:6px}
+.eskey{display:flex;gap:10px;align-items:flex-start;padding:10px 12px;border:1px solid var(--line);border-radius:12px;cursor:pointer}
+.eskey:has(input:checked){border-color:var(--accent);background:var(--accent-soft)}
+.eskey input{margin-top:4px;accent-color:var(--accent)}
+.eskey small{color:var(--muted)}
+.eskey.off{opacity:.6;cursor:not-allowed}
+.vform{max-width:520px}
+.vform input{font-family:ui-monospace,Consolas,monospace;letter-spacing:.06em;text-transform:uppercase}
+.vres h2 .tag{vertical-align:middle}
+.wrapcode{word-break:break-all}
+
+/* Kelishish (v4.7): kompaniya ichida shartnoma va hujjatlarni tasdiqlash */
+.aplert{display:flex;flex-wrap:wrap;align-items:center;gap:10px;justify-content:space-between}
+.aptabs{display:flex;flex-wrap:wrap;gap:8px;margin:14px 0}
+.aptabs .chip{text-decoration:none;border:1px solid transparent}
+.aptabs .chip.on{background:var(--accent);color:var(--on-sem)}
+.aptabs .chip:hover{border-color:var(--accent)}
+.aplist{display:grid;gap:14px}
+.apcard{margin:0}
+.apcard.myturn{border-color:var(--saffron);box-shadow:0 0 0 2px color-mix(in srgb, var(--saffron) 35%, transparent)}
+.aphead{display:flex;flex-wrap:wrap;justify-content:space-between;gap:8px;align-items:flex-start}
+.aphead h3{margin:0}
+.aptitle{font-family:var(--f-display);font-size:calc(20px * var(--fs));line-height:1.25}
+.aptitle a{color:var(--ink);text-decoration-color:var(--line)}
+.aptitle a:hover{text-decoration-color:var(--accent)}
+.aphead .late{color:var(--stamp);font-weight:600}
+.apnote{margin:8px 0;padding:10px 12px;border-left:4px solid var(--saffron);background:var(--bg);border-radius:8px}
+.apsteps{list-style:none;margin:12px 0;padding:0;display:grid;gap:8px}
+.apstep{display:flex;gap:10px;align-items:flex-start}
+.apstep .dot{flex:0 0 26px;height:26px;display:grid;place-items:center;border-radius:50%;background:var(--chip);color:var(--ink);font-weight:700;font-size:12px}
+.apstep.approved .dot{background:var(--accent);color:var(--on-sem)}
+.apstep.rejected .dot{background:var(--stamp);color:var(--on-sem)}
+.apstep.now .dot{background:var(--saffron);color:#2A2420}
+.apstep.now > span > b{color:var(--ink)}
+.apc{display:inline-block;margin-top:2px;color:var(--muted)}
+.apdecide{display:grid;grid-template-columns:1fr auto;gap:12px;align-items:start;padding:12px;border:1px dashed var(--line);border-radius:14px;margin:10px 0}
+.apdecide .kform{margin:0}
+.apno > summary{list-style:none;cursor:pointer}
+.apno > summary::-webkit-details-marker{display:none}
+.apno[open]{grid-column:1 / -1}
+.aphist summary{cursor:pointer;color:var(--muted)}
+.aphist ul{margin:8px 0 0;padding-left:18px}
+.apwho{border:0;margin:0;padding:0}
+.apwho legend{font-weight:600;margin-bottom:6px}
+.tag.ap-pending{background:color-mix(in srgb, var(--saffron) 22%, var(--surface));color:var(--warn)}
+.tag.ap-approved{background:var(--accent-soft);color:var(--accent)}
+.tag.ap-rejected{background:var(--danger-bg);color:var(--stamp)}
+.tag.ap-cancelled{background:var(--chip);color:var(--muted)}
+a.tag{text-decoration:none}
+@media (max-width:640px){ .apdecide{grid-template-columns:1fr} }
+.ctable .tag{white-space:nowrap}
+
+/* Hujjat tekshiruvi (v4.8): qat’iy narx, yurist xulosasi */
+.tag.rv{background:var(--sand);color:var(--ink);white-space:normal}
+.rqkind{border:1px solid var(--line);border-radius:14px;padding:10px 14px 12px;margin:0 0 14px}
+.rqkind legend{font-weight:600;padding:0 6px}
+.rqkind .check{display:flex;gap:8px;align-items:flex-start;margin:6px 0}
+.rqkind input[type=radio]{margin-top:4px;accent-color:var(--accent)}
+.rqkind .warn{color:var(--stamp)}
+.svc .rvrow th{font-weight:600}
+.rvbox{border-left:4px solid var(--saffron)}
+.rvverdict{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.rvitems{padding-left:1.4em}
+.rvitems li{margin:0 0 12px}
+.rvitems p{margin:2px 0}
+.rvfix{color:var(--accent)}
+.rvpick{border:0;padding:0;margin:0 0 12px}
+.rvpick legend{font-weight:600;margin-bottom:6px}
+.rvpick .check{display:flex;gap:8px;align-items:baseline;margin:6px 0}
+.rvpick input{accent-color:var(--accent)}
+.rvtable{min-width:640px;width:100%}
+.rvtable td{padding:4px;vertical-align:top}
+.rvtable th{text-align:left;font-size:.9em;padding:4px}
+.rvtable input,.rvtable textarea{width:100%;min-height:44px;padding:8px 10px;border:1px solid var(--field-line, var(--line));border-radius:9px;background:var(--surface);color:var(--ink);font:inherit;resize:vertical}
+.rvtable td:first-child{width:24%}
+
+/* Yurist hisoblari (v4.9): pul to‘g‘ridan-to‘g‘ri yuristga */
+.tag.warn{background:var(--sand);color:var(--warn)}
+.tag.inv{background:var(--danger-bg);color:var(--stamp);text-decoration:none}
+.invbox{border-left:4px solid var(--accent)}
+.invlist{list-style:none;padding:0;margin:12px 0;display:grid;gap:12px}
+.invlist .inv{padding:14px 16px}
+.inv.st-cancelled{opacity:.7}
+.invhead{display:flex;flex-wrap:wrap;gap:8px;align-items:center;justify-content:space-between}
+.invhead h3{margin:0;font-size:1.05em}
+.invtable{width:100%;min-width:420px;border-collapse:collapse;margin:10px 0}
+.invtable th,.invtable td{padding:6px 8px;border-bottom:1px solid var(--line);text-align:left}
+.invtable .numc{text-align:right;white-space:nowrap}
+.invtable tfoot th{text-align:right}
+.invbank{margin:8px 0}
+.invbank summary,.invnew summary{cursor:pointer;font-weight:600;min-height:44px;display:flex;align-items:center}
+.invclaim{margin-top:8px}
+.invrows td:nth-child(2){width:14%}
+.invrows td:nth-child(3){width:26%}
+
+/* «Savol-javob» (v4.10): yetishmayotgan joylarni bittadan so‘rash */
+.guiderow{margin:8px 0 0}
+.guide{margin:12px 0 18px;border-left:4px solid var(--accent)}
+.guidehead{display:flex;flex-wrap:wrap;gap:8px 12px;align-items:center}
+.guidehead h2{margin:0;flex:1}
+.guidelog{list-style:none;padding:0;margin:12px 0;display:flex;flex-direction:column;gap:8px;max-height:46vh;overflow-y:auto}
+.gmsg{max-width:85%;padding:10px 14px;border-radius:16px;background:var(--chip)}
+.gmsg p{margin:0;white-space:pre-wrap}
+.gmsg.me{align-self:flex-end;background:var(--accent-soft);color:var(--ink)}
+.gmsg.err{background:var(--danger-bg);color:var(--stamp)}
+.gmsg.done{background:var(--accent-soft);font-weight:600}
+.guideopts{display:flex;flex-wrap:wrap;gap:8px;margin:0 0 10px}
+.guideform{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.guideform input{flex:1 1 220px;min-height:44px;padding:8px 12px;border:1px solid var(--field-line, var(--line));border-radius:12px;background:var(--surface);color:var(--ink);font:inherit}

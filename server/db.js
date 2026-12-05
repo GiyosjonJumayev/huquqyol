@@ -202,7 +202,80 @@ const MIGRATIONS = [
      text text, reply text, reply_at timestamptz,
      hidden boolean not null default false,
      created_at timestamptz not null default now());
-   create index reviews_lawyer on reviews(lawyer_id, hidden);`
+   create index reviews_lawyer on reviews(lawyer_id, hidden);`,
+  // v4.4: ishonchnomalar va litsenziyalar reestri; yangi qurilmadan kirish haqida xabar (brauzer izlari — faqat sha256)
+  `alter table org_records drop constraint if exists org_records_kind_check;
+   alter table org_records add constraint org_records_kind_check check (kind in ('contract','deadline','letter','doc','poa','license'));
+   alter table users add column if not exists devices text[] not null default '{}';`,
+  // v4.5: «Ish xonasi» — yurist va fuqaro xabarlari (faqat ikki ishtirokchi; yopilgan ishlarda 90 kundan keyin o‘chiriladi)
+  `create table consultation_messages(
+     id bigserial primary key,
+     consultation_id bigint not null references consultations(id) on delete cascade,
+     sender_id bigint references users(id) on delete set null,
+     kind text not null default 'text' check (kind in ('text','update')),
+     stage text, body text not null,
+     created_at timestamptz not null default now(), read_at timestamptz);
+   create index consultation_messages_c on consultation_messages(consultation_id, id);
+   alter table consultations add column if not exists msg_notified_at timestamptz;`,
+  // v4.6: E-IMZO imzolari (ish arizasi). pkcs7 — imzoning o‘zi (dalil); ish paketi o‘chirilganda imzolar ham o‘chiriladi
+  `create table signatures(
+     id bigserial primary key,
+     code text not null unique,
+     consultation_id bigint not null references consultations(id) on delete cascade,
+     user_id bigint references users(id) on delete set null,
+     doc_sha text not null, pkcs7 text not null,
+     cn text not null, org text, title text, tin text, pinfl text, cert_serial text,
+     valid_to timestamptz, signed_at timestamptz,
+     status text not null default 'unverified' check (status in ('unverified','valid','invalid')),
+     verify_note text, verified_at timestamptz,
+     created_at timestamptz not null default now(),
+     unique (consultation_id, user_id, doc_sha));
+   create index signatures_c on signatures(consultation_id);`,
+  // v4.7: kompaniya ichida shartnoma va hujjatlarni kelishish (navbat bilan yoki bir vaqtda)
+  `create table approvals(
+     id bigserial primary key,
+     org_id bigint not null references organizations(id) on delete cascade,
+     record_id bigint references org_records(id) on delete cascade,
+     requested_by bigint references users(id) on delete set null,
+     title text not null,
+     mode text not null default 'seq' check (mode in ('seq','all')),
+     status text not null default 'pending' check (status in ('pending','approved','rejected','cancelled')),
+     note text, due_date date, snap_hash text not null,
+     created_at timestamptz not null default now(), decided_at timestamptz, reminded_at timestamptz);
+   create unique index approvals_one_pending on approvals(record_id) where status = 'pending';
+   create index approvals_org on approvals(org_id, created_at desc);
+   create table approval_steps(
+     id bigserial primary key,
+     approval_id bigint not null references approvals(id) on delete cascade,
+     user_id bigint references users(id) on delete set null,
+     pos int not null,
+     decision text not null default 'pending' check (decision in ('pending','approved','rejected')),
+     comment text, decided_at timestamptz);
+   create index approval_steps_a on approval_steps(approval_id, pos);
+   create table approval_events(
+     id bigserial primary key,
+     approval_id bigint not null references approvals(id) on delete cascade,
+     user_id bigint references users(id) on delete set null,
+     action text not null, comment text, at timestamptz not null default now());
+   create index approval_events_a on approval_events(approval_id, at);`,
+  // v4.8: «Hujjatni yurist ko‘rib chiqsin» — belgilangan narx va muddat (ish kunlari), xulosa
+  `alter table lawyer_profiles add column review_price bigint, add column review_days int;
+   alter table consultations add column kind text not null default 'consult' check (kind in ('consult','review')),
+     add column review_days int, add column review_due date, add column review jsonb;`,
+  // v4.9: yurist hisoblari — pul to‘g‘ridan-to‘g‘ri yuristga (rekvizitlar profilda, hisobda nusxasi)
+  `alter table lawyer_profiles add column payout jsonb;
+   create table invoices(
+     id bigserial primary key,
+     consultation_id bigint not null references consultations(id) on delete cascade,
+     lawyer_user bigint references users(id) on delete set null,
+     citizen_id bigint references users(id) on delete set null,
+     number text not null, title text not null, items jsonb not null,
+     amount bigint not null check (amount > 0), due_date date, note text, payout jsonb not null,
+     status text not null default 'sent' check (status in ('sent','claimed','paid','cancelled')),
+     method text check (method in ('payme','click','bank','cash')), claim_note text, reject_note text,
+     claimed_at timestamptz, paid_at timestamptz, cancelled_at timestamptz,
+     created_at timestamptz not null default now());
+   create index invoices_c on invoices(consultation_id);`
 ];
 
 let pool = null;

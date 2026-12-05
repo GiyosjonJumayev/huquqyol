@@ -23,7 +23,7 @@ text come from code + verified templates. The app must work fully with no API ke
 npm ci
 cp .env.example .env     # Windows: copy .env.example .env ; set NODE_ENV=development, TRUST_PROXY= (empty)
 npm run dev              # http://localhost:3000 (auto-restart)
-npm test                 # node:test, must stay green (185 tests; 25 DB tests skip without TEST_DATABASE_URL). With a DB run files sequentially: node --test --test-concurrency=1 test/*.test.js
+npm test                 # node:test, must stay green (207 tests; 32 DB tests skip without TEST_DATABASE_URL). With a DB run files sequentially: node --test --test-concurrency=1 test/*.test.js
 npm run test:e2e         # 15 browser tests incl. axe and navbar overlap per role; npm i --no-save playwright && npx playwright install chromium (or CHROME_PATH=…)
 npm run bot              # Telegram bot (long polling); needs TELEGRAM_BOT_TOKEN in .env
 npm run kb               # rebuild server/kb/*.json from scripts/*.py (Windows: python scripts/build-kb.py server/kb)
@@ -77,6 +77,34 @@ become admin), `AI_PROVIDER` (anthropic|gemini; default = whichever key is set, 
   (`POST /api/consultations/:id/review|reply`); moderator/admin hide in `/admin?b=baho` (`/api/admin/review/:id/hide|show`). Public name is shortened.
   Never add reviews to demo profiles. Company v2: `?b=kontragentlar` (derived from records), `?b=tarix` (audit_log with `data.org`), `meniki=1` filter,
   `POST /api/company/import` (CSV, 1000 rows, mounted with a 1 MB body before the 32 KB /api parser).
+- v4.4: company kinds `poa` (ishonchnomalar) and `license` (litsenziyalar) — `SECTION` map in `server/company.js` is the kind → section source;
+  `healthChecks()` = «Huquqiy holat» score from entered data only. Lawyer cabinet tab «Vaqt va hisob» (`fees`, `payments`, `billing`, `timer` in cabinet JSON) →
+  `POST /api/lawyer/act/:fmt` (`server/feeDocs.js`, act / invoice, not stored; document blocks `kv`, `table`, `totals`, `sign2`). New-device login mail
+  (`users.devices`, sha of browser+OS, `deviceOf()` in `server/auth.js`).
+- Case room «Ish xonasi» (v4.5): `server/portal.js` (table `consultation_messages`; `POST /api/consultations/:id/message` {body, kind:"update", stage},
+  `GET /api/consultations/:id/messages?after=`) — only the two parties (`caseFor`), lawyer-only stage updates (`STAGES`, labels only, never invented dates),
+  mail without text (30 min throttle via `consultations.msg_notified_at`), 20/min limit, read-only after decline/cancel, deleted 90 days after closing (`server/jobs.js`).
+  UI in `server/casePage.js` (tracker + room) and `public/account.js` (`data-chat`, 15 s polling, textContent only).
+- E-IMZO (v4.6, `docs/ESIGN.md`): `server/esign.js` (table `signatures`, manifest = case id + scenario/recipient + SHA-256 of `case_data`,
+  `GET|POST /api/esign/case/:id`, public `/imzo/:code`), `server/pkcs7.js` (DER parser only — no GOST crypto; official check via `EIMZO_SERVER_URL`,
+  else status `unverified`, never shown as verified), `public/esign.js` (CAPIWS over ws://127.0.0.1:64646 / wss://127.0.0.1:64443, allowed in CSP connect-src).
+  Store only last 4 digits of TIN/PINFL; signatures deleted with case data. Test PKCS#7 builder: `test/helpers/der.js`.
+- Company approvals «Kelishish» (v4.7): `server/approvals.js` (tables `approvals`, `approval_steps`, `approval_events`; kinds contract/letter/doc;
+  `POST /api/company/records/:id/approval` {a1..a5, mode seq|all, note, due_date}, `POST /api/company/approvals/:id/approve|reject|cancel|remind`;
+  response field `state`). One pending approval per record; `snap_hash` of the record — editing restarts all steps (`restartOnEdit` in `updateRecord`),
+  deciding on a changed record → 409. Section `/kompaniya?b=kelishuv&kimdan=menga|men|hammasi`, send form `&yuborish=ID`.
+- Document review «Hujjatni yurist ko‘rib chiqsin» (v4.8): `server/docReview.js` (`lawyer_profiles.review_price/review_days`,
+  `consultations.kind` consult|review, `review_days`, `review_due`, `review` jsonb). Request `{kind:"review", shareCase, case}` → status `offered` at the
+  profile price; agree sets `review_due` (business days Mon–Fri minus holidays); lawyer `POST /api/consultations/:id/verdict` {verdict ok|fix, summary,
+  items[{where, issue, fix}]} → `completed`, mail `reviewDone` without text. `offer`/`complete` are blocked for this kind. Catalog filter `?xizmat=tekshiruv`.
+- Lawyer invoices (v4.9): `server/invoices.js` — money goes **directly to the lawyer** (own Payme/Click link, official hosts only, or bank account in
+  `lawyer_profiles.payout`, private); HuquqYo‘l is not a payment agent and never holds funds. Table `invoices` (items, server-computed amount, payout snapshot,
+  status sent → claimed → paid | cancelled). `POST /api/consultations/:id/invoice` (lawyer, agreed/completed), `POST /api/invoices/:id/claim|confirm|reject|cancel`
+  (response `state`), PDF/Word `/hisob/hisobvaraq/:id/:fmt` via `feeDocs.js`. Mails invoice / invoiceClaim / invoicePaid / invoiceReject.
+- Guided mode «Savol-javob» (v4.10): `server/guide.js`, `POST /api/guide` {scenario, recipient, form, triggerDate, skip[], answer:{k, text, skip}}
+  → {set, retry, question, left, done, skip}. Next field = `documentModel().missing` sorted by `fieldsOf` order (district before court); answers parsed by rules
+  (`parseDate`, `parseMoney`, `parseInt0`, `parseOption`), AI only as a fallback for select/money/int/date and always re-validated by `vForm`. Stateless.
+  UI in `public/app.js` (`#guide`, writes into `#f_<k>` and dispatches input). Roadmap item 1 is done.
 - Courts by district: `server/kb/courts.json` (+ `public/courts.js`, `GET /api/courts`).
 - Statistics: `server/stats.js` (counts only; per-day: active users, domains, scenarios, region from the form's district via `server/regions.js`, photo reads, cases sent to lawyers) → `report({ period })` for 7/30/90/365 days vs the previous period. Page `server/statsPage.js` (`/statistika?davr=`), `GET /api/stats?davr=`, `GET /api/stats.csv`. Never store text, IP, or addresses.
 - Case handoff: citizen sends plan + application data to a chosen lawyer (`POST /api/consultations` with `shareCase:true, case:{…}` built in `public/account.js` from localStorage). Stored in `consultations.case_data` (validated per field), visible only to the two parties at `/hisob/ish/:id` (`server/casePage.js`, DOCX/PDF at `/hisob/ish/:id/:fmt`). Withdraw: `/api/consultations/:id/withdraw`; wiped on decline/cancel and 90 days after closing (`server/jobs.js`).
@@ -118,8 +146,7 @@ Verified still correct: CB rate 14% (kept 2026-11-04; next meeting 2026-12-16), 
 ## Roadmap (remaining)
 Done: general appeal builder (`murojaat_umumiy`: ariza/taklif/shikoyat), mediation step + letter (MK 560 pause for labour only),
 Telegram bot (long polling), accounts, lawyer catalog + Pro cabinet, plans, OCR.
-1. **Guided chat mode** — user writes freely; AI asks only for missing fields (from scenario `fields` spec), one question at a time;
-   output is the same deterministic plan + document. Button-driven fallback without API key. NOT a free-form legal chatbot.
+1. ~~Guided chat mode~~ — done in v4.10 («Savol-javob»).
 2. Bot: opt-in deadline reminders (store only chat_id + date, never case text); HTTPS webhook for production.
 3. Pitch/demo update around Track 1 problems #1 and #3 + LexAI comparison slide.
 

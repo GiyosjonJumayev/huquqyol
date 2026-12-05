@@ -1,5 +1,77 @@
 # O‘zgarishlar tarixi
 
+## 4.10.0 — 2026-12-05 · «Savol-javob» rejimi (yo‘naltirilgan to‘ldirish)
+- Ariza ekranida **«💬 Savol-javob bilan to‘ldirish»**: arizaga yetishmayotgan ma’lumot bittadan so‘raladi, javob darhol formaga va o‘ngdagi arizaga tushadi.
+- **Nimani so‘rashni kod hal qiladi, AI emas:** tanlangan hujjat shablonidagi bo‘sh joylar (forma tartibida — avval o‘zingiz haqingizda);
+  sud o‘rniga avval tuman so‘raladi (sud tumandan avtomatik aniqlanadi). Bu erkin huquqiy chatbot emas.
+- **Javoblar qoidalar bilan o‘qiladi:** sana («15.09.2026», «15-sentabr», «3 марта», «kecha»), summa («9,5 mln», «800 ming», «9 000 000»;
+  dollar — so‘mda yozishni so‘raydi), son («uch»), telefon, variant (tugma, raqam yoki matn). Noto‘g‘ri javobda nima kerakligi aytiladi va qayta so‘raladi.
+- **AI ixtiyoriy:** kalit bo‘lsa, faqat qoidalar tushunmagan variant/summa/son/sana javobidan SHU maydon qiymatini ajratadi; natija baribir tekshiruvdan o‘tadi.
+  Kalitsiz to‘liq ishlaydi (tugmalar va qoidalar).
+- «O‘tkazib yuborish» («bilmayman» ham), oxirida «O‘tkazib yuborilganlarni qayta so‘rash». Server hech narsa saqlamaydi; uz / кирилл / ru.
+
+## 4.9.0 — 2026-12-05 · Yurist hisobini onlayn to‘lash (pul to‘g‘ridan-to‘g‘ri yuristga)
+- **Yurist rekvizitlari** (`/hisob/profil#tolov`): Payme va Click to‘lov havolasi (faqat `https://` va rasmiy domenlar: payme.uz / paycom.uz / click.uz),
+  bank hisobi (20 raqam), MFO, STIR. Katalogda ko‘rinmaydi — faqat yuborilgan hisobda.
+- **Hisob yuborish** (ish sahifasi, «Hisoblar va to‘lov»): kelishuv tuzilgan yoki bajarilgan ishda; 10 tagacha xizmat qatori, summa serverda hisoblanadi,
+  ixtiyoriy muddat va izoh. Bitta ishda 5 tagacha ochiq hisob; raqam «ish-tartib» (masalan, 12-1).
+- **Fuqaro:** «Payme orqali to‘lash ↗» / «Click orqali to‘lash ↗» (yuristning sahifasi, yangi oynada), bank rekvizitlari va to‘lov maqsadi,
+  so‘ng «To‘ladim» (usul + chek raqami). «Hisobim»da «💳 to‘lanmagan hisob» belgisi.
+- **Yurist:** «Pul tushdi — tasdiqlayman», «Pul tushmadi» (sabab bilan, fuqaroga xat) yoki «Hisobni bekor qilish»; naqd/bank olinganini o‘zi belgilashi mumkin.
+- Hisob PDF / Word — to‘langanidan keyin «To‘langan» qatori bilan (chek o‘rnida). Xatlar: yangi hisob, to‘lov bildirildi, tasdiqlandi, topilmadi.
+- **Pul HuquqYo‘l orqali o‘tmaydi:** platforma to‘lov agenti emas, pulni ushlamaydi va qaytarmaydi; bu hisoblardan komissiya olinmaydi. Har bir amal audit jurnalida.
+- Maxfiylik siyosatiga hisob va yurist xulosasi haqida jumla qo‘shildi.
+
+## 4.8.0 — 2026-12-04 · «Hujjatni yurist ko‘rib chiqsin» (qat’iy narx)
+- **Yurist profilida yangi xizmat:** hujjat tekshiruvi — narx va muddat (1–10 ish kuni) oldindan belgilanadi, savdolashuv yo‘q.
+  Katalogda belgi va «Xizmat: hujjat tekshiruvi» filtri, profilda xizmatlar jadvalining birinchi qatori.
+- **Fuqaro:** so‘rov formasida «Hujjatimni ko‘rib chiqsin» varianti — reja va ariza avtomatik biriktiriladi (paket bo‘lmasa, variant o‘chiq va sababi yoziladi).
+  So‘rov darhol profil narxi bilan taklif bo‘ladi (brauzer yuborgan narxga ishonilmaydi); «Roziman» — ish sahifasida ham.
+- **Muddat:** fuqaro rozi bo‘lgan kundan ish kunlarida (dushanba–juma, rasmiy bayramlarsiz) hisoblanadi; o‘tib ketsa — belgi.
+- **Yurist xulosasi** (`/hisob/ish/:id#xulosa`): umumiy baho («Topshirsa bo‘ladi» / «Tuzatish kerak»), oddiy tildagi izoh va
+  «qayerda — nima noto‘g‘ri — qanday tuzatish» ro‘yxati (20 tagacha). Bir marta yuboriladi (ikki bosqichli tasdiq), ish «Bajarildi» bo‘ladi,
+  fuqaroga xat (xulosa matnisiz). Oddiy «Bajarildi» va narx o‘zgartirish bu turda yopiq.
+- Xulosa ish ma’lumoti hisoblanadi: faqat ikki ishtirokchi ko‘radi, yopilgan ishlarda 90 kundan keyin o‘chiriladi. Komissiya — mavjud kelishuv oqimi orqali.
+
+## 4.7.0 — 2026-12-03 · Kompaniya ichida kelishish (tasdiqlash)
+- **«Kelishish» bo‘limi:** shartnoma, xat yoki ichki hujjatni 1–5 hamkasbga yuborish — **navbat bilan** (keyingisi oldingisi tasdiqlagach ko‘radi)
+  yoki **bir vaqtda**. Har biri «Tasdiqlayman» (izoh bilan) yoki «Rad etaman» (sabab majburiy) deydi; bitta rad — kelishuv to‘xtaydi.
+  Ixtiyoriy izoh («nimaga e’tibor bersin») va kelishish muddati (foydalanuvchi kiritadi).
+- **Kelishilgan nusxa = tasdiqlangan nusxa:** kelishuv paytida yozuv tahrirlansa, qarorlar bekor bo‘lib, kelishuv yangi nusxa bilan qaytadan boshlanadi.
+- «Mendan kutilmoqda / Men yuborganlar / Hammasi» ko‘rinishlari, har bir qadam va izoh, to‘liq tarix (kim, qachon, nima dedi).
+  Shartnomalar ro‘yxatida holat belgisi («kelishuvda 1/2», «tasdiqlangan», «rad etilgan») va «Kelishishga yuborish» tugmasi; panelda «Sizdan kelishuv kutilmoqda».
+- Xatlar: navbatdagi kelishuvchiga, natija — tashabbuskorga (rad sababi bilan); «Eslatma yuborish» (12 soatda bir marta); tashabbuskor yoki egasi bekor qila oladi.
+- Yozish obuna bilan (`need:"pro"`), boshqa tashkilot kelishuvlari ko‘rinmaydi (404).
+
+## 4.6.0 — 2026-12-03 · E-IMZO bilan imzolash
+- **Arizani E-IMZO bilan imzolash** (ish sahifasi, «Elektron imzo» bloki): fuqaro ham, yurist ham kompyuteridagi E-IMZO dasturi orqali
+  o‘z ERI kalitini tanlaydi (muddati o‘tgan kalitlar o‘chirilgan ko‘rinadi), parolni E-IMZO o‘z oynasida so‘raydi. Tashqi skript yo‘q —
+  E-IMZO bilan to‘g‘ridan-to‘g‘ri ishlaydi; CSP faqat ikki mahalliy manzilga ruxsat beradi.
+- Imzolanadigan matn — ish raqami, hujjat turi va ariza mazmunining SHA-256 izi (ariza matni E-IMZO’ga yuborilmaydi).
+  Server imzo aynan shu hujjatning hozirgi nusxasiga qo‘yilganini va kalit muddatini tekshiradi; `EIMZO_SERVER_URL` berilsa — E-IMZO-SERVER
+  orqali rasmiy tekshiruv («Tasdiqlangan»), aks holda halol «Qabul qilingan» holati.
+- **Tekshirish kodi** va ochiq sahifa `/imzo/KOD`: imzochi, tashkilot, vaqt, kalit muddati, hujjat izi; STIR/JShShIR ning faqat oxirgi 4 belgisi.
+  Kod imzolangan PDF/Word faylining oxiriga yoziladi.
+- Ish ma’lumotlari o‘chirilganda imzolar ham o‘chiriladi. Sozlash: `docs/ESIGN.md`. Maxfiylik siyosati yangilandi.
+
+## 4.5.0 — 2026-12-03 · «Ish xonasi»: yurist va fuqaro uchun yopiq yozishma
+- **Ish xonasi** (`/hisob/ish/:id`): har bir yuristga yuborilgan so‘rov uchun yopiq kanal — xabarlarni faqat fuqaro va tanlangan yurist ko‘radi.
+  Ish holati ko‘rsatkichi (So‘rov → Narx taklifi → Kelishuv → Bajarildi), yurist **ish bosqichini** belgilaydi (hujjat tayyor, topshirildi,
+  majlis, javob kutilmoqda, qaror, ijro), «✓✓ o‘qildi» belgisi, Ctrl + Enter bilan yuborish, sahifa ochiq turganda 15 soniyada yangilanish.
+- «Hisobim»dagi har bir so‘rovda «Ish xonasi» tugmasi va o‘qilmagan xabarlar soni.
+- **Maxfiylik va xavfsizlik:** xatga xabar matni qo‘shilmaydi (faqat «yangi xabar bor» va havola, bir ishga 30 daqiqada ko‘pi bilan bitta xat);
+  rad etilgan / bekor qilingan so‘rovda yozib bo‘lmaydi; daqiqasiga 20 xabar chegarasi; boshqaruv va yo‘nalish belgilarisiz matn; yopilgan ishlarda
+  xabarlar 90 kundan keyin o‘chiriladi. Maxfiylik siyosati yangilandi.
+
+## 4.4.0 — 2026-11-30 · Yurist uchun vaqt va hisob-kitob, kompaniya uchun ishonchnoma va litsenziyalar
+- **Yurist Pro — «Vaqt va hisob»:** taymer (ish ustida ishlaganda yoqiladi, 6 daqiqalik aniqlikda stavka bo‘yicha yoziladi, sahifa yopilsa ham to‘xtamaydi),
+  xizmat va olingan to‘lovlarni yozish, ish bo‘yicha qarz, oy bo‘yicha ko‘rsatkichlar. Bir tugma bilan **bajarilgan ishlar dalolatnomasi** va **to‘lov uchun hisob**
+  (Word/PDF, blankada, raqam avtomatik). Excel (CSV) ga yuklash. Hujjatlar serverda saqlanmaydi.
+- **Kompaniya:** «Ishonchnomalar» (kimga, qanday vakolat, qachongacha; «Bekor qilindi») va «Litsenziyalar» (litsenziya, ruxsatnoma, sertifikat; muddatsiz ham) —
+  muddat tugashidan oldin eslatma, kunlik xat, kalendar, Excel eksport/import. Paneldagi **«Huquqiy holat»** ko‘rsatkichi (0–100): muddati o‘tganlar,
+  30 kunda tugaydigan ishonchnoma/litsenziyalar, tugash sanasiz shartnomalar, rekvizitlar, mas’ulsiz yozuvlar — har biri tuzatish havolasi bilan.
+- **Xavfsizlik:** yangi qurilmadan kirilganda e-pochtaga ogohlantirish (qurilma izi — brauzer va OT turidan xesh, IP’siz, oxirgi 10 ta). Maxfiylik matni yangilandi.
+
 ## 4.3.0 — 2026-11-30 · Yurist baholari, kompaniya uchun kontragentlar, tarix va import
 - **Yurist baholari:** fuqaro faqat platformada **bajarilgan** kelishuv uchun bir marta baho qo‘yadi (1–5 yulduz va ixtiyoriy izoh).
   Yurist bir marta ochiq javob yozadi. Profilda «Mijozlar baholari» (ism qisqartiriladi: «Bekzod T.»), katalog kartasida o‘rtacha baho.

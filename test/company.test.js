@@ -3,6 +3,8 @@
 // TEST_DATABASE_URL bo‘lmasa — o‘tkazib yuboriladi. Bazani tozalaydi: fayllar ketma-ket ishga tushirilsin (--test-concurrency=1).
 import { test, before, after } from "node:test";
 import assert from "node:assert/strict";
+import { createServer } from "node:http";
+import { fakePkcs7 } from "./helpers/der.js";
 
 const URL = process.env.TEST_DATABASE_URL;
 const opts = { skip: !URL && "TEST_DATABASE_URL berilmagan" };
@@ -231,6 +233,124 @@ test("Yurist bahosi: faqat bajarilgan ishga, bir marta; javob; moderator yashira
   assert.doesNotMatch(await (await cit.get("/yuristlar")).text(), /1 ta baho/);
 });
 
+test("Ish xonasi: faqat ikki ishtirokchi, bosqich faqat yuristdan, o‘qilganlik, matnsiz xat, yopilgan so‘rovda yozib bo‘lmaydi", opts, async () => {
+  const lw = client(); await reg(lw, { name: "Sardor Vakil", email: "sardor.v@test.uz", role: "lawyer" });
+  const lid = Number((await db.one("select id from lawyer_profiles where name = 'Sardor Vakil'")).id);
+  const cit = client(); await reg(cit, { name: "Gulnora Aliyeva", email: "gulnora@test.uz" });
+  const cid = Number((await db.one("select id from users where email = 'gulnora@test.uz'")).id);
+  const con = Number((await db.one("insert into consultations(lawyer_id, citizen_id, message, status) values ($1, $2, 'Ijara puli qaytarilmadi', 'requested') returning id", [lid, cid])).id);
+  mail.length = 0;
+  // Fuqaro yozadi — yuristga matnsiz xat; HTML matn sifatida saqlanadi
+  let r = await cit.json(`/api/consultations/${con}/message`, { body: "Salom! <script>x</script>\n\nHujjatlar tayyor." });
+  assert.equal(r.status, 201); assert.equal(r.message.mine, true);
+  const m1 = mail.find(x => x.kind === "message");
+  assert.ok(m1); assert.equal(m1.to, "sardor.v@test.uz"); assert.doesNotMatch(m1.text, /Hujjatlar tayyor/); assert.match(m1.link, new RegExp(`/hisob/ish/${con}#xabarlar$`));
+  // 30 daqiqa ichida ikkinchi xat yo‘q
+  await cit.json(`/api/consultations/${con}/message`, { body: "Yana bir savol" });
+  assert.equal(mail.filter(x => x.kind === "message").length, 1);
+  // Bo‘sh, juda uzun, fuqaro «bosqich» yubora olmaydi, begona — 404, mehmon — 401
+  assert.equal((await cit.json(`/api/consultations/${con}/message`, { body: "   " })).field, "body");
+  assert.equal((await cit.json(`/api/consultations/${con}/message`, { body: "x".repeat(4001) })).field, "body");
+  assert.equal((await cit.json(`/api/consultations/${con}/message`, { body: "Bosqich", kind: "update", stage: "qaror" })).status, 403);
+  const other = client(); await reg(other, { name: "Begona Kishi", email: "begona.x@test.uz" });
+  assert.equal((await other.json(`/api/consultations/${con}/message`, { body: "Salom" })).status, 404);
+  assert.equal((await other.get(`/api/consultations/${con}/messages`)).status, 404);
+  assert.equal((await client().get(`/api/consultations/${con}/messages`)).status, 401);
+  // «Hisobim»da yuristga o‘qilmagan belgi
+  assert.match(await (await lw.get("/hisob")).text(), /Ish xonasi <span class="cnt alert">2/);
+  // Yurist sahifani ochadi: xabarlar o‘qilgan; HTML qochirilgan; bosqich yangilanishi
+  const page = await (await lw.get(`/hisob/ish/${con}`)).text();
+  assert.match(page, /&lt;script&gt;x&lt;\/script&gt;/); assert.doesNotMatch(page, /<script>x<\/script>/); assert.match(page, /Bosqich yangilanishi|Ish bosqichi: Qaror chiqdi/);
+  assert.equal((await db.one("select count(*)::int n from consultation_messages where consultation_id = $1 and read_at is null", [con])).n, 0);
+  r = await lw.json(`/api/consultations/${con}/message`, { body: "Da’vo 12-dekabrda topshirildi", kind: "update", stage: "topshirildi" });
+  assert.equal(r.message.kind, "update"); assert.equal(r.message.stage, "topshirildi");
+  // Fuqaro yangilanishlarni oladi: after bo‘yicha faqat yangilari, o‘zining xabarlari «o‘qildi»
+  const first = Number((await db.one("select min(id) as id from consultation_messages where consultation_id = $1", [con])).id);
+  const feed = await (await cit.get(`/api/consultations/${con}/messages?after=${first}`)).json();
+  assert.equal(feed.messages.length, 2); assert.equal(feed.messages.at(-1).stage, "topshirildi"); assert.ok(feed.seenUpTo >= first);
+  // Bekor qilingan so‘rov — faqat o‘qish
+  await db.q("update consultations set status = 'cancelled' where id = $1", [con]);
+  assert.equal((await cit.json(`/api/consultations/${con}/message`, { body: "Salom" })).status, 409);
+  assert.match(await (await cit.get(`/hisob/ish/${con}`)).text(), /faqat o‘qish uchun/);
+  // Yopilganiga 90 kun o‘tgach — xabarlar o‘chadi
+  await db.q("update consultations set updated_at = now() - interval '91 days' where id = $1", [con]);
+  const { runJobs } = await import("../server/jobs.js");
+  await runJobs();
+  assert.equal((await db.one("select count(*)::int n from consultation_messages where consultation_id = $1", [con])).n, 0);
+});
+
+test("Kompaniya v4.4: ishonchnoma va litsenziya reestri, huquqiy holat ko‘rsatkichi", opts, async () => {
+  const c = client();
+  assert.equal((await c.post("/api/auth/login", { email: "aziza@test.uz", password: PW })).status, 200);
+  // Ishonchnoma: vakil va muddat majburiy; muddat berilgan sanadan oldin bo‘lmaydi
+  let r = await c.json("/api/company/records", { kind: "poa", title: "Sudda vakillik", category: "sud" });
+  assert.equal(r.status, 400); assert.equal(r.field, "party");
+  r = await c.json("/api/company/records", { kind: "poa", title: "Sudda vakillik", party: "Olimov Jasur", start_date: iso(0), due_date: iso(-5) });
+  assert.equal(r.field, "due_date");
+  r = await c.json("/api/company/records", { kind: "poa", title: "Sudda vakillik", party: "Olimov Jasur", number: "7", category: "sud", start_date: iso(-300), due_date: iso(10) });
+  assert.equal(r.status, 201); assert.equal(r.next, "/kompaniya?b=ishonchnomalar");
+  const poa = r.id;
+  // Litsenziya: muddatsiz ham bo‘ladi, eslatma 60 kun
+  r = await c.json("/api/company/records", { kind: "license", title: "Chakana savdo", party: "Hokimlik", category: "ruxsatnoma" });
+  assert.equal(r.status, 201);
+  assert.equal((await db.one("select remind_days from org_records where id = $1", [r.id])).remind_days, 60);
+  let html = await (await c.get("/kompaniya?b=ishonchnomalar")).text();
+  assert.match(html, /Olimov Jasur/); assert.match(html, /10 kun qoldi/); assert.match(html, /Bekor qilindi/);
+  assert.match(await (await c.get("/kompaniya?b=litsenziyalar")).text(), /muddatsiz/);
+  // Huquqiy holat: 30 kun ichida tugaydigan ishonchnoma — qizil band
+  html = await (await c.get("/kompaniya")).text();
+  assert.match(html, /Huquqiy holat/); assert.match(html, /30 kun ichida tugaydi: 1 ta/);
+  assert.equal((await c.json(`/api/company/records/${poa}/done`)).status, 200);
+  html = await (await c.get("/kompaniya")).text();
+  assert.match(html, /30 kun ichida tugaydigan ishonchnoma yoki litsenziya yo‘q/);
+  // Eksport va import ham ishlaydi
+  const csv = await (await c.get("/kompaniya/eksport/poa")).text();
+  assert.match(csv, /Olimov Jasur/);
+  r = await c.json("/api/company/import", { kind: "poa", csv: "Vakil;Vakolatlar;Amal qilish muddati\r\nKarimova Nodira;Bankda vakillik;31.12.2027\r\nBo‘sh;;\r\n" });
+  assert.equal(r.imported, 1); assert.equal(r.skipped, 1);
+  // Tushunarsiz tur rad etiladi
+  assert.equal((await c.json("/api/company/records", { kind: "boshqa", title: "X" })).status, 400);
+});
+
+test("Yurist: dalolatnoma va to‘lov hisobi (DOCX/PDF), faqat Pro; yangi qurilmadan kirish haqida xat", opts, async () => {
+  const c = client();
+  assert.equal((await c.post("/api/auth/login", { email: "dilshod@test.uz", password: PW })).status, 200);
+  const body = { kind: "act", number: "3", client: "Karimov Bekzod", caseTitle: "Ish haqini undirish", paid: 200000, lang: "uz",
+    rows: [{ date: iso(-2), desc: "Da’vo arizasi", hours: 2, amount: 400000 }, { date: iso(-1), desc: "Sud majlisi", hours: 1.5, amount: 300000 }] };
+  let r = await c.post("/api/lawyer/act/docx", body);
+  assert.equal(r.status, 200); assert.match(r.headers.get("content-disposition"), /dalolatnoma-3\.docx/);
+  assert.equal((await r.arrayBuffer()).byteLength > 3000, true);
+  r = await c.post("/api/lawyer/act/pdf", { ...body, kind: "invoice", lang: "ru", currency: "USD" });
+  assert.equal(r.status, 200); assert.equal(r.headers.get("content-type"), "application/pdf");
+  assert.equal(new TextDecoder().decode((await r.arrayBuffer()).slice(0, 5)), "%PDF-");
+  // Model: jami, to‘langan, qarz
+  const { feeModel, vFeeDoc } = await import("../server/feeDocs.js");
+  const m = feeModel(vFeeDoc(body), "uz");
+  assert.deepEqual([m.total, m.due], [700000, 500000]);
+  assert.ok(m.blocks.some(b => b.t === "table" && b.rows.length === 2));
+  // Tekshiruv: manfiy summa, mijozsiz, qatorsiz
+  assert.equal((await c.json("/api/lawyer/act/pdf", { ...body, rows: [{ desc: "x", amount: -5 }] })).status, 400);
+  assert.equal((await c.json("/api/lawyer/act/pdf", { ...body, client: "" })).field, "client");
+  assert.match((await c.json("/api/lawyer/act/pdf", { ...body, rows: [] })).error, /kamida bitta/);
+  assert.equal((await c.post("/api/lawyer/act/xls", body)).status, 404);
+  // Fuqaro — yo‘q; mehmon — kirish kerak
+  const g = client();
+  assert.equal((await g.post("/api/lawyer/act/pdf", body)).status, 401);
+  // Yangi qurilma: avval Chrome/Windows, keyin Firefox/Android — faqat ikkinchisida xat
+  const login = ua => fetch(base + "/api/auth/login", { method: "POST", headers: { "Content-Type": "application/json", "User-Agent": ua }, body: JSON.stringify({ email: "dilshod@test.uz", password: PW }) });
+  const n0 = mail.filter(x => x.kind === "device").length;
+  await login("Mozilla/5.0 (Windows NT 10.0) AppleWebKit/537.36 Chrome/141.0.0.0 Safari/537.36");
+  await login("Mozilla/5.0 (Windows NT 10.0) AppleWebKit/537.36 Chrome/142.0.0.0 Safari/537.36");      // versiya o‘zgardi — o‘sha qurilma
+  const n1 = mail.filter(x => x.kind === "device").length;
+  await login("Mozilla/5.0 (Android 14; Mobile; rv:133.0) Gecko/133.0 Firefox/133.0");
+  const dev = mail.filter(x => x.kind === "device");
+  assert.equal(dev.length, n1 + 1); assert.ok(n1 - n0 <= 1);
+  const last = dev.at(-1);
+  assert.equal(last.to, "dilshod@test.uz"); assert.match(last.text, /Firefox · Android/); assert.match(last.link, /\/xavfsizlik$/);
+  const d = await db.one("select devices from users where email = 'dilshod@test.uz'");
+  assert.ok(d.devices.length >= 2 && d.devices.length <= 10); assert.ok(d.devices.every(x => /^[0-9a-f]{24}$/.test(x)));
+});
+
 test("Hisob egasi o‘chirilsa — kompaniya yozuvlari va rekvizitlar ham o‘chadi", opts, async () => {
   const c = client();
   assert.equal((await c.post("/api/auth/login", { email: "aziza@test.uz", password: PW })).status, 200);
@@ -239,4 +359,293 @@ test("Hisob egasi o‘chirilsa — kompaniya yozuvlari va rekvizitlar ham o‘ch
   assert.equal((await c.json("/api/account/delete", { password: PW })).status, 200);
   assert.equal((await db.one("select count(*)::int n from org_records where org_id = $1", [org])).n, 0);
   assert.deepEqual((await db.one("select req from organizations where id = $1", [org])).req, {});
+});
+
+test("E-IMZO: faqat shu ishning hozirgi hujjati imzolanadi, muddati o‘tgan kalit rad etiladi, ochiq tekshirish kodi, E-IMZO-SERVER, qaytarib olinganda o‘chadi", opts, async () => {
+  const lw = client(); await reg(lw, { name: "Imzo Yurist", email: "imzo.y@test.uz", role: "lawyer" });
+  const lid = Number((await db.one("select id from lawyer_profiles where name = 'Imzo Yurist'")).id);
+  const cit = client(); await reg(cit, { name: "Imzo Fuqaro", email: "imzo.f@test.uz" });
+  const cid = Number((await db.one("select id from users where email = 'imzo.f@test.uz'")).id);
+  const caseData = { scenario: "ish_haqi", recipient: "employer", lang: "uz", form: { fio: "Imzo Fuqaro" }, evidence: [] };
+  const con = Number((await db.one("insert into consultations(lawyer_id, citizen_id, message, status, scenario, case_data, case_at) values ($1, $2, '—', 'requested', 'ish_haqi', $3, now()) returning id", [lid, cid, caseData])).id);
+  const url = `/api/esign/case/${con}`;
+  // Imzolanadigan matn: ish raqami, hujjat turi, mazmun izi
+  const prep = await (await cit.get(url)).json();
+  const text = Buffer.from(prep.data64, "base64").toString("utf8");
+  assert.match(text, new RegExp(`^HuquqYo‘l — E-IMZO
+Ish №${con} · ish_haqi/employer
+SHA-256: ${prep.sha}$`));
+  assert.deepEqual(prep.signatures, []);
+  // Begona — 404, mehmon — 401
+  const other = client(); await reg(other, { name: "Begona Imzo", email: "begona.i@test.uz" });
+  assert.equal((await other.get(url)).status, 404);
+  assert.equal((await other.json(url, { pkcs7: fakePkcs7({ content: text }) })).status, 404);
+  assert.equal((await client().get(url)).status, 401);
+  // Buzuq, boshqa matn, muddati o‘tgan kalit
+  assert.equal((await cit.json(url, { pkcs7: "bu imzo emas" })).field, "pkcs7");
+  let r = await cit.json(url, { pkcs7: fakePkcs7({ content: text.replace(prep.sha, "0".repeat(64)) }) });
+  assert.equal(r.status, 400); assert.match(r.error, /boshqa hujjat|o‘zgargan/);
+  r = await cit.json(url, { pkcs7: fakePkcs7({ content: text, notAfter: new Date(Date.now() - 86400e3) }) });
+  assert.equal(r.status, 400); assert.match(r.error, /muddati/);
+  // To‘g‘ri imzo: E-IMZO-SERVER ulanmagan → «qabul qilingan» (tekshirilmagan); kod; shaxsiy raqamlar yashirin
+  r = await cit.json(url, { pkcs7: fakePkcs7({ content: text, cn: "IMZO FUQARO", pinfl: "41234567890123", tin: "512345678" }) });
+  assert.equal(r.status, 201); assert.equal(r.signature.status, "unverified"); assert.equal(r.signature.pinfl, "••••••••••0123");
+  const code = r.signature.code; assert.match(code, /^[A-Z2-9]{4}(-[A-Z2-9]{4}){3}$/);
+  // Qayta imzolash — yangi yozuv emas, kod o‘zgarmaydi
+  r = await cit.json(url, { pkcs7: fakePkcs7({ content: text, cn: "IMZO FUQARO", pinfl: "41234567890123" }) });
+  assert.equal(r.signature.code, code);
+  assert.equal((await db.one("select count(*)::int n from signatures where consultation_id = $1", [con])).n, 1);
+  assert.doesNotMatch((await db.one("select pinfl from signatures where code = $1", [code])).pinfl, /4123456789/);
+  // Yurist: E-IMZO-SERVER tasdiqlaydi → «tasdiqlangan»; rad etsa — saqlanmaydi
+  let reply = { status: 1, pkcs7Info: { signers: [{ verified: true, certificateVerified: true }] } };
+  const srv = createServer((q, s) => { q.resume(); q.on("end", () => { s.setHeader("Content-Type", "application/json"); s.end(JSON.stringify(reply)); }); });
+  await new Promise(x => srv.listen(0, "127.0.0.1", x));
+  process.env.EIMZO_SERVER_URL = `http://127.0.0.1:${srv.address().port}`;
+  try {
+    reply = { status: -10, message: "bad" };
+    assert.equal((await lw.json(url, { pkcs7: fakePkcs7({ content: text, cn: "IMZO YURIST" }) })).status, 400);
+    reply = { status: 1, pkcs7Info: { signers: [{ verified: true, certificateVerified: true }] } };
+    r = await lw.json(url, { pkcs7: fakePkcs7({ content: text, cn: "IMZO YURIST", org: "Imzo Advokatlik byurosi" }) });
+    assert.equal(r.status, 201); assert.equal(r.signature.status, "valid");
+  } finally { delete process.env.EIMZO_SERVER_URL; srv.close(); }
+  // Ish sahifasi: ikkala imzo, tugma, sozlama JSON; hujjat oxirida imzo bloki (PDF)
+  const page = await (await cit.get(`/hisob/ish/${con}`)).text();
+  assert.match(page, /IMZO FUQARO/); assert.match(page, /IMZO YURIST/); assert.match(page, new RegExp(`/imzo/${code}`));
+  assert.match(page, /data-esign/); assert.match(page, /id="esign-cfg"/); assert.match(page, /Qayta imzolash/);
+  assert.ok(!/\sstyle=/.test(page) && !/<script(?![^>]*\b(?:src=|type="application\/json"))/.test(page));
+  assert.equal((await cit.get(`/hisob/ish/${con}/pdf`)).status, 200);
+  // Ochiq tekshirish: mehmon ham ko‘radi; to‘liq JShShIR yo‘q; kichik harf / bo‘shliq — yo‘naltirish; noma’lum kod
+  const guest = client();
+  const v = await guest.get(`/imzo/${code}`); assert.equal(v.status, 200);
+  const vh = await v.text();
+  assert.match(vh, /IMZO FUQARO/); assert.match(vh, /0123/); assert.doesNotMatch(vh, /41234567890123/); assert.match(vh, /hozirgi nusxasiga mos/);
+  assert.equal(v.headers.get("x-robots-tag"), "noindex");
+  const low = await guest.get(`/imzo/${code.toLowerCase().replace(/-/g, "")}`);
+  assert.equal(low.status, 301); assert.equal(low.headers.get("location"), `/imzo/${code}`);
+  assert.match(await (await guest.get("/imzo/AAAA-BBBB-CCCC-DDDD")).text(), /Bunday kod topilmadi/);
+  assert.equal((await guest.get("/imzo")).status, 200);
+  // Fuqaro ma’lumotni qaytarib oldi — imzolar ham o‘chdi
+  assert.equal((await cit.json(`/api/consultations/${con}/withdraw`)).status, 200);
+  assert.equal((await db.one("select count(*)::int n from signatures where consultation_id = $1", [con])).n, 0);
+  assert.match(await (await guest.get(`/imzo/${code}`)).text(), /Bunday kod topilmadi/);
+});
+
+test("Kelishish: navbat bilan va bir vaqtda, faqat navbatdagi qaror beradi, rad — sabab bilan, tahrir kelishuvni qaytadan boshlaydi, xatlar, eslatma, bekor qilish", opts, async () => {
+  const own = client(); await reg(own, { name: "Dilnoza Rahimova", email: "dilnoza@test.uz", role: "org", orgName: "«Kelishuv» MChJ" });
+  const org = Number((await db.one("select org_id from users where email = 'dilnoza@test.uz'")).org_id);
+  const mk = async (name, email) => { const c = client(); await reg(c, { name, email });
+    const id = Number((await db.one("update users set org_id = $2, org_role = 'member', role = 'org' where email = $1 returning id", [email, org])).id); return { c, id }; };
+  const bob = await mk("Bobur Aliyev", "bobur.k@test.uz"), kam = await mk("Kamola Yusupova", "kamola.k@test.uz");
+  const out = client(); await reg(out, { name: "Begona Firma", email: "begona.f@test.uz", role: "org", orgName: "«Begona» MChJ" });
+  const outId = Number((await db.one("select id from users where email = 'begona.f@test.uz'")).id);
+  let r = await own.json("/api/company/records", { kind: "contract", title: "Yetkazib berish shartnomasi", party: "«Tarmoq» MChJ", amount: "15000000", currency: "UZS", due_date: iso(90) });
+  assert.equal(r.status, 201); const rec = r.id;
+  const send = (c, b) => c.json(`/api/company/records/${rec}/approval`, b);
+  // Tekshiruvlar: hech kim, o‘zi, begona, takror
+  assert.equal((await send(own, {})).field, "a1");
+  const me = Number((await db.one("select id from users where email = 'dilnoza@test.uz'")).id);
+  assert.equal((await send(own, { a1: me })).field, "a1");
+  assert.equal((await send(own, { a1: outId })).field, "a1");
+  assert.equal((await send(own, { a1: bob.id, a2: bob.id })).field, "a2");
+  // Navbat bilan: xat faqat birinchisiga
+  mail.length = 0;
+  r = await send(own, { a1: bob.id, a2: kam.id, mode: "seq", note: "Jarima bandiga qarang" });
+  assert.equal(r.status, 201);
+  assert.deepEqual(mail.filter(m => m.kind === "approval").map(m => m.to), ["bobur.k@test.uz"]);
+  assert.match(mail[0].subject, /Yetkazib berish shartnomasi/);
+  assert.equal((await send(own, { a1: kam.id })).status, 409);                             // bitta yozuv — bitta faol kelishuv
+  const ap = Number((await db.one("select id from approvals where record_id = $1 and status = 'pending'", [rec])).id);
+  const act = (c, a, b = {}) => c.json(`/api/company/approvals/${ap}/${a}`, b);
+  // Kamola hali navbatda emas; begona tashkilot — 404; mehmon — 401
+  assert.equal((await act(kam.c, "approve")).status, 403);
+  assert.equal((await act(out, "approve")).status, 404);
+  assert.equal((await client().json(`/api/company/approvals/${ap}/approve`, {})).status, 401);
+  // «Mendan kutilmoqda»: Boburda bor, Kamolada yo‘q
+  assert.match(await (await bob.c.get("/kompaniya?b=kelishuv")).text(), /Sizdan kelishuv kutilmoqda|Tasdiqlayman/);
+  assert.doesNotMatch(await (await kam.c.get("/kompaniya?b=kelishuv&kimdan=menga")).text(), /approvals\/\d+\/approve/);
+  mail.length = 0;
+  r = await act(bob.c, "approve", { comment: "Rozi" });
+  assert.equal(r.status, 200); assert.equal(r.state, "pending");
+  assert.deepEqual(mail.filter(m => m.kind === "approval").map(m => m.to), ["kamola.k@test.uz"]);
+  // Egasi yozuvni o‘zgartirdi — qarorlar bekor, navbat yana Boburda
+  mail.length = 0;
+  r = await own.json(`/api/company/records/${rec}`, { title: "Yetkazib berish shartnomasi (2-tahrir)", party: "«Tarmoq» MChJ", amount: "16000000", currency: "UZS", due_date: iso(90) });
+  assert.equal(r.status, 200);
+  assert.equal((await db.one("select count(*)::int n from approval_steps where approval_id = $1 and decision = 'pending'", [ap])).n, 2);
+  assert.deepEqual(mail.filter(m => m.kind === "approval").map(m => m.to), ["bobur.k@test.uz"]);
+  assert.equal((await act(kam.c, "approve")).status, 403);
+  assert.equal((await act(bob.c, "approve")).status, 200);
+  // Rad: sabab majburiy; tashabbuskorga sabab bilan xat
+  assert.equal((await act(kam.c, "reject", { comment: "  " })).field, "comment");
+  mail.length = 0;
+  r = await act(kam.c, "reject", { comment: "To‘lov muddati 10 kun bo‘lsin" });
+  assert.equal(r.state, "rejected");
+  const no = mail.find(m => m.kind === "approvalNo");
+  assert.equal(no.to, "dilnoza@test.uz"); assert.match(no.text, /To‘lov muddati 10 kun/);
+  assert.equal((await act(bob.c, "approve")).status, 409);                                // yakunlangan
+  // Bir vaqtda: ikkalasiga xat, ikkalasi tasdiqlasa — «Tasdiqlangan»
+  mail.length = 0;
+  r = await send(own, { a1: bob.id, a2: kam.id, mode: "all" }); assert.equal(r.status, 201);
+  assert.deepEqual(mail.filter(m => m.kind === "approval").map(m => m.to).sort(), ["bobur.k@test.uz", "kamola.k@test.uz"]);
+  const ap2 = r.id;
+  assert.equal((await kam.c.json(`/api/company/approvals/${ap2}/approve`, {})).state, "pending");
+  mail.length = 0;
+  assert.equal((await bob.c.json(`/api/company/approvals/${ap2}/approve`, {})).state, "approved");
+  assert.equal(mail.find(m => m.kind === "approvalOk")?.to, "dilnoza@test.uz");
+  const reg1 = await (await own.get("/kompaniya?b=shartnomalar")).text();
+  assert.match(reg1, /class="tag ap-approved"/);
+  const page = await (await own.get("/kompaniya?b=kelishuv&kimdan=hammasi")).text();
+  assert.match(page, /To‘lov muddati 10 kun bo‘lsin/); assert.match(page, /yozuvni o‘zgartirdi/); assert.match(page, /Jarima bandiga qarang/);
+  assert.ok(!/\sstyle=/.test(page));
+  // Eslatma (12 soatda bir marta) va bekor qilish: faqat tashabbuskor yoki egasi
+  r = await own.json("/api/company/records", { kind: "doc", title: "Ichki tartib qoidalari", category: "boshqa" });
+  const doc = r.id;
+  r = await own.json(`/api/company/records/${doc}/approval`, { a1: kam.id }); const ap3 = r.id;
+  assert.equal((await bob.c.json(`/api/company/approvals/${ap3}/cancel`, {})).status, 403);
+  mail.length = 0;
+  assert.equal((await own.json(`/api/company/approvals/${ap3}/remind`, {})).status, 200);
+  assert.equal(mail.filter(m => m.kind === "approval").length, 1);
+  assert.equal((await own.json(`/api/company/approvals/${ap3}/remind`, {})).status, 429);
+  assert.equal((await own.json(`/api/company/approvals/${ap3}/cancel`, {})).status, 200);
+  assert.equal((await kam.c.json(`/api/company/approvals/${ap3}/approve`, {})).status, 409);
+  // Muddat kiritilgan bo‘lmagan turdagi yozuv (muddat) kelishuvga yuborilmaydi
+  r = await own.json("/api/company/records", { kind: "deadline", title: "Soliq hisoboti", due_date: iso(10), category: "boshqa" });
+  assert.equal((await own.json(`/api/company/records/${r.id}/approval`, { a1: bob.id })).status, 404);
+  // Obuna tugadi — qaror berib bo‘lmaydi (402); yozuv o‘chirilsa — kelishuvlar ham
+  r = await own.json(`/api/company/records/${doc}/approval`, { a1: kam.id }); const ap4 = r.id;
+  await db.q("update subscriptions set status = 'expired', ends_at = now() - interval '1 day' where org_id = $1", [org]);
+  assert.equal((await kam.c.json(`/api/company/approvals/${ap4}/approve`, {})).status, 402);
+  await db.q("update subscriptions set status = 'trial', ends_at = now() + interval '5 days' where org_id = $1", [org]);
+  assert.equal((await own.json(`/api/company/records/${doc}/delete`, {})).status, 200);
+  assert.equal((await db.one("select count(*)::int n from approvals where record_id = $1", [doc])).n, 0);
+  // Tarix bo‘limida kelishuv amallari ko‘rinadi
+  assert.match(await (await own.get("/kompaniya?b=tarix")).text(), /kelishishga yubordi/);
+});
+
+test("Hujjat tekshiruvi: narx profildan, ish paketi majburiy, rozi bo‘lgach muddat (ish kunlari), xulosa faqat yuristdan va bir marta, fuqaroga xat", opts, async () => {
+  const lw = client(); await reg(lw, { name: "Tekshiruv Yurist", email: "rv.y@test.uz", role: "lawyer" });
+  assert.equal((await lw.json("/api/lawyer/profile", { name: "Tekshiruv Yurist", phone: "+998 90 222 33 44", kind: "yurist", areas: ["mehnat"], formats: ["online"],
+    reviewPrice: "150 000", reviewDays: "11" })).field, "reviewDays");
+  assert.equal((await lw.json("/api/lawyer/profile", { name: "Tekshiruv Yurist", phone: "+998 90 222 33 44", kind: "yurist", areas: ["mehnat"], formats: ["online"],
+    reviewPrice: "150 000", reviewDays: "2" })).ok, true);
+  const lid = Number((await db.one("select id from lawyer_profiles where name = 'Tekshiruv Yurist'")).id);
+  assert.deepEqual(await db.one("select review_price::int p, review_days d from lawyer_profiles where id = $1", [lid]), { p: 150000, d: 2 });
+  await db.q("update lawyer_profiles set status = 'approved' where id = $1", [lid]);
+  await db.q("update subscriptions set status = 'active', ends_at = now() + interval '30 days' where user_id = (select user_id from lawyer_profiles where id = $1)", [lid]);
+  // Katalog: belgi va filtr; profil: xizmat qatori va so‘rov turi
+  const cat = await (await client().get("/yuristlar?xizmat=tekshiruv")).text();
+  assert.match(cat, /Tekshiruv Yurist/); assert.match(cat, /class="tag rv"/);
+  const cit = client(); await reg(cit, { name: "Tekshiruv Fuqaro", email: "rv.f@test.uz" });
+  const pg = await (await cit.get(`/yuristlar/y${lid}?xizmat=tekshiruv`)).text();
+  assert.match(pg, /value="review" data-review checked/); assert.match(pg, /class="rvrow"/);
+  const caseIn = { scenario: "ish_haqi", recipient: "court", triggerDate: "2026-09-01", evidence: [0], lang: "uz", form: { fio: "Tekshiruv Fuqaro" } };
+  // Ish paketisiz — rad; brauzer yuborgan narx e’tiborga olinmaydi
+  assert.equal((await cit.json("/api/consultations", { lawyer: lid, kind: "review", message: "Arizamni ko‘rib chiqing, iltimos" })).field, "shareCase");
+  let r = await cit.json("/api/consultations", { lawyer: lid, kind: "review", shareCase: true, case: caseIn, price: 1, offer_price: 1 });
+  assert.equal(r.status, 201); const id = r.id;
+  let c = await db.one("select kind, status, offer_price::int p, review_days, review_due from consultations where id = $1", [id]);
+  assert.deepEqual(c, { kind: "review", status: "offered", p: 150000, review_days: 2, review_due: null });
+  // Yurist narxni o‘zgartira olmaydi; «bajarildi» — faqat xulosa bilan
+  assert.equal((await lw.json(`/api/consultations/${id}/offer`, { price: 999 })).status, 409);
+  assert.equal((await lw.json(`/api/consultations/${id}/verdict`, { verdict: "ok", summary: "Hammasi joyida, topshiravering mumkin." })).status, 409);
+  assert.match(await (await cit.get(`/hisob/ish/${id}`)).text(), /id="xulosa"[\s\S]*\/api\/consultations\/\d+\/agree/);
+  assert.equal((await cit.json(`/api/consultations/${id}/agree`, {})).status, 200);
+  c = await db.one("select status, review_due::text due from consultations where id = $1", [id]);
+  assert.equal(c.status, "agreed"); assert.match(c.due, /^\d{4}-\d{2}-\d{2}$/);
+  assert.ok(new Date(c.due) > new Date(iso(0)));
+  assert.equal((await db.one("select amount::int a from payments where consultation_id = $1 and kind = 'commission'", [id])).a, 15000);
+  assert.equal((await lw.json(`/api/consultations/${id}/complete`, {})).status, 409);
+  // Forma faqat yuristda; fuqaro va begona xulosa yoza olmaydi
+  assert.match(await (await lw.get(`/hisob/ish/${id}`)).text(), /data-api="\/api\/consultations\/\d+\/verdict"/);
+  assert.doesNotMatch(await (await cit.get(`/hisob/ish/${id}`)).text(), /\/verdict"/);
+  const good = { verdict: "fix", summary: "Ariza asosan to‘g‘ri, lekin sudga topshirishdan oldin ikki joyini tuzating.",
+    items: [{ where: "Talab qismi", issue: "Summa raqam va so‘z bilan farq qiladi", fix: "9 000 000 so‘m deb yozing" }, {}] };
+  assert.equal((await cit.json(`/api/consultations/${id}/verdict`, good)).status, 403);
+  const other = client(); await reg(other, { name: "Begona Tekshiruv", email: "rv.b@test.uz" });
+  assert.equal((await other.json(`/api/consultations/${id}/verdict`, good)).status, 404);
+  assert.equal((await lw.json(`/api/consultations/${id}/verdict`, { ...good, items: [] })).field, "items[0][issue]");
+  mail.length = 0;
+  assert.equal((await lw.json(`/api/consultations/${id}/verdict`, good)).status, 200);
+  assert.equal((await lw.json(`/api/consultations/${id}/verdict`, good)).status, 409);                    // bir marta
+  assert.equal((await db.one("select status from consultations where id = $1", [id])).status, "completed");
+  const m = mail.find(x => x.kind === "reviewDone");
+  assert.equal(m.to, "rv.f@test.uz"); assert.doesNotMatch(m.text, /Summa raqam/);                         // xatda xulosa matni yo‘q
+  const page = await (await cit.get(`/hisob/ish/${id}`)).text();
+  assert.match(page, /Tuzatish kerak/); assert.match(page, /Summa raqam va so‘z bilan farq qiladi/); assert.match(page, /9 000 000 so‘m deb yozing/);
+  assert.ok(!/\sstyle=/.test(page));
+  assert.match(await (await cit.get("/hisob")).text(), /Xulosani o‘qish/);
+  // Xizmat o‘chirilsa — yangi so‘rov rad etiladi
+  assert.equal((await lw.json("/api/lawyer/profile", { name: "Tekshiruv Yurist", phone: "+998 90 222 33 44", kind: "yurist", areas: ["mehnat"], formats: ["online"], reviewPrice: "" })).ok, true);
+  assert.equal((await cit.json("/api/consultations", { lawyer: lid, kind: "review", shareCase: true, case: caseIn })).status, 409);
+});
+
+test("Yurist hisobi: rekvizitsiz — yo‘q; faqat kelishilgan ishda; «To‘ladim» → tasdiq / «Pul tushmadi»; faqat ikki tomon; PDF; xatlar", opts, async () => {
+  const lw = client(); await reg(lw, { name: "Hisob Yurist", email: "inv.y@test.uz", role: "lawyer" });
+  const lid = Number((await db.one("select id from lawyer_profiles where name = 'Hisob Yurist'")).id);
+  await db.q("update lawyer_profiles set status = 'approved', phone = '+998 90 333 44 55' where id = $1", [lid]);
+  const cit = client(); await reg(cit, { name: "Hisob Fuqaro", email: "inv.f@test.uz" });
+  const cid = Number((await db.one("select id from users where email = 'inv.f@test.uz'")).id);
+  const con = Number((await db.one("insert into consultations(lawyer_id, citizen_id, message, status, scenario, offer_price) values ($1, $2, 'Yordam kerak', 'offered', 'ish_haqi', 500000) returning id", [lid, cid])).id);
+  const inv = { title: "Sudda vakillik", items: [{ name: "Da’vo arizasi", qty: "1", price: "300 000" }, { name: "Majlisda ishtirok", qty: "2", price: "250000" }], total: 1, due_date: iso(10) };
+  const send = b => lw.json(`/api/consultations/${con}/invoice`, b);
+  assert.equal((await send(inv)).status, 409);                                         // kelishuv hali yo‘q
+  await db.q("update consultations set status = 'agreed' where id = $1", [con]);
+  let r = await send(inv); assert.equal(r.status, 409); assert.match(r.error, /rekvizit/);   // rekvizitsiz
+  assert.match(await (await lw.get(`/hisob/ish/${con}`)).text(), /\/hisob\/profil#tolov/);
+  // Rekvizitlar: begona domen — rad; to‘g‘risi saqlanadi, katalogda ko‘rinmaydi
+  const prof = { name: "Hisob Yurist", phone: "+998 90 333 44 55", kind: "yurist", areas: ["mehnat"], formats: ["online"] };
+  assert.equal((await lw.json("/api/lawyer/profile", { ...prof, payPayme: "https://payme.uz.evil.com/pay" })).field, "payPayme");
+  assert.equal((await lw.json("/api/lawyer/profile", { ...prof, payPayme: "https://payme.uz/fallback/merchant/?id=abc", payHolder: "YaTT Hisob Yurist", payAccount: "20208000123456789012", payMfo: "00440" })).ok, true);
+  await db.q("update subscriptions set status = 'active', ends_at = now() + interval '30 days' where user_id = (select user_id from lawyer_profiles where id = $1)", [lid]);
+  await db.q("update lawyer_profiles set status = 'approved' where id = $1", [lid]);
+  assert.doesNotMatch(await (await client().get(`/yuristlar/y${lid}`)).text(), /20208000123456789012/);
+  // Fuqaro hisob yubora olmaydi; yurist yuboradi — summa serverda, fuqaroga xat
+  assert.equal((await cit.json(`/api/consultations/${con}/invoice`, inv)).status, 403);
+  mail.length = 0;
+  r = await send(inv); assert.equal(r.status, 201); const id = r.id;
+  const row = await db.one("select number, amount::int a, status, payout->>'account' acc from invoices where id = $1", [id]);
+  assert.deepEqual(row, { number: `${con}-1`, a: 800000, status: "sent", acc: "20208000123456789012" });
+  const m1 = mail.find(x => x.kind === "invoice"); assert.equal(m1.to, "inv.f@test.uz"); assert.match(m1.subject, /800 000/);
+  // Fuqaro sahifasi: Payme havolasi (yangi oynada), bank rekviziti, «To‘ladim»
+  const page = await (await cit.get(`/hisob/ish/${con}`)).text();
+  assert.match(page, /href="https:\/\/payme\.uz\/fallback\/merchant\/\?id=abc" target="_blank" rel="noopener noreferrer nofollow"/);
+  assert.match(page, /20208000123456789012/); assert.match(page, /\/api\/invoices\/\d+\/claim/); assert.ok(!/\sstyle=/.test(page));
+  assert.match(await (await cit.get("/hisob")).text(), /to‘lanmagan hisob: 1/);
+  // Begona — 404 (hisob borligi ham aytilmaydi), mehmon — 401; yurist «To‘ladim» deya olmaydi
+  const other = client(); await reg(other, { name: "Begona Hisob", email: "inv.b@test.uz" });
+  assert.equal((await other.json(`/api/invoices/${id}/claim`, { method: "payme" })).status, 404);
+  assert.equal((await client().json(`/api/invoices/${id}/claim`, { method: "payme" })).status, 401);
+  assert.equal((await lw.json(`/api/invoices/${id}/claim`, { method: "payme" })).status, 403);
+  assert.equal((await other.get(`/hisob/hisobvaraq/${id}/pdf`)).status, 404);
+  // To‘ladim → yuristga xat → «Pul tushmadi» (sabab majburiy) → fuqaroga xat → yana To‘ladim → tasdiq
+  assert.equal((await cit.json(`/api/invoices/${id}/claim`, {})).field, "method");
+  mail.length = 0;
+  assert.equal((await cit.json(`/api/invoices/${id}/claim`, { method: "payme", note: "chek 4411" })).state, "claimed");
+  assert.equal(mail.find(x => x.kind === "invoiceClaim")?.to, "inv.y@test.uz");
+  assert.match(await (await lw.get(`/hisob/ish/${con}`)).text(), /chek 4411/);
+  assert.equal((await cit.json(`/api/invoices/${id}/claim`, { method: "payme" })).status, 409);
+  assert.equal((await lw.json(`/api/invoices/${id}/reject`, { note: " " })).field, "note");
+  mail.length = 0;
+  assert.equal((await lw.json(`/api/invoices/${id}/reject`, { note: "Hisobga tushmadi, chekni yuboring" })).state, "sent");
+  assert.match(mail.find(x => x.kind === "invoiceReject").text, /chekni yuboring/);
+  assert.match(await (await cit.get(`/hisob/ish/${con}`)).text(), /Yurist to‘lovni topmadi: Hisobga tushmadi/);
+  assert.equal((await cit.json(`/api/invoices/${id}/claim`, { method: "bank" })).state, "claimed");
+  assert.equal((await cit.json(`/api/invoices/${id}/confirm`, {})).status, 403);
+  mail.length = 0;
+  assert.equal((await lw.json(`/api/invoices/${id}/confirm`, {})).state, "paid");
+  assert.equal(mail.find(x => x.kind === "invoicePaid")?.to, "inv.f@test.uz");
+  assert.equal((await lw.json(`/api/invoices/${id}/cancel`, {})).status, 409);               // to‘langanini bekor qilib bo‘lmaydi
+  const pdf = await cit.get(`/hisob/hisobvaraq/${id}/pdf`);
+  assert.equal(pdf.status, 200); assert.equal(pdf.headers.get("content-type"), "application/pdf");
+  assert.equal((await db.one("select method, status from invoices where id = $1", [id])).method, "bank");
+  // Ikkinchi hisob: naqd olindi (yurist o‘zi tasdiqlaydi); uchinchisi bekor; audit
+  r = await send({ title: "Maslahat", items: [{ name: "Konsultatsiya", price: "100000" }] });
+  assert.equal(r.status, 201); assert.equal((await db.one("select number from invoices where id = $1", [r.id])).number, `${con}-2`);
+  assert.equal((await lw.json(`/api/invoices/${r.id}/confirm`, {})).state, "paid");
+  assert.equal((await db.one("select method from invoices where id = $1", [r.id])).method, "cash");
+  r = await send({ title: "Qo‘shimcha", items: [{ name: "Nusxa", price: "5000" }] });
+  assert.equal((await lw.json(`/api/invoices/${r.id}/cancel`, {})).state, "cancelled");
+  assert.equal((await cit.json(`/api/invoices/${r.id}/claim`, { method: "cash" })).status, 409);
+  assert.equal((await db.one("select count(*)::int n from audit_log where action like 'invoice.%' and target like 'invoice:%'")).n >= 8, true);
+  assert.doesNotMatch(await (await cit.get("/hisob")).text(), /to‘lanmagan hisob/);
 });

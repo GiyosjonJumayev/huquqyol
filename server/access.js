@@ -19,7 +19,9 @@ export const PAGES = [
   { path: "/tariflar",         roles: ALL },
   { path: "/statistika",       roles: ALL },
   { path: "/maxfiylik",        roles: ALL },
-  { path: "/oferta",           roles: ALL },          // ommaviy oferta, to‘lov va qaytarish shartlari
+  { path: "/oferta",           roles: ALL },
+  { path: "/imzo",             roles: ALL },          // E-IMZO imzosini kod bo‘yicha tekshirish
+  { path: "/imzo/:code",       roles: ALL },          // ommaviy oferta, to‘lov va qaytarish shartlari
   { path: "/parol-unutdim",    roles: ALL },
   { path: "/parol-tiklash",    roles: ALL },          // xatdagi bir martalik havola
   { path: "/tasdiqlash",       roles: ALL },
@@ -39,7 +41,8 @@ export const PAGES = [
   { path: "/hisob",            roles: ["citizen", "lawyer", "org", "moderator"] },   // hujjatlar, kelishuvlar, obunalar; tashkilot hisobi
   { path: "/yurist-bolish",    roles: ["citizen"] },                                 // «Yurist bo‘lish» arizasi (profil muharriridan alohida)
   { path: "/hisob/ish/:id",    roles: ["citizen", "lawyer", "org"] },               // yuristga yuborilgan ish — faqat ikki ishtirokchi (handler ichida)
-  { path: "/hisob/ish/:id/:fmt", roles: ["citizen", "lawyer", "org"] },             // ish arizasi DOCX / PDF
+  { path: "/hisob/ish/:id/:fmt", roles: ["citizen", "lawyer", "org"] },
+  { path: "/hisob/hisobvaraq/:id/:fmt", roles: ["citizen", "lawyer", "org"] },        // yurist hisobi PDF / Word — faqat ikki tomon             // ish arizasi DOCX / PDF
   { path: "/hisob/profil",     roles: ["lawyer"] },
   { path: "/hisob/statistika", roles: ["lawyer"], need: "pro" },
   { path: "/kabinet",          roles: ["lawyer", "org"], need: "pro" },
@@ -54,7 +57,7 @@ export const PAGES = [
 export const API = [
   // Fuqaro oqimi va ochiq ma’lumot — hamma uchun (hisobsiz ham)
   ...["/api/health", "/api/meta", "/api/stats", "/api/stats.csv", "/api/courts", "/api/me"].map(path => ({ method: "GET", path, roles: ALL })),
-  ...["/api/analyze", "/api/plan", "/api/document/preview", "/api/document/:format", "/api/custom/:format", "/api/photo",
+  ...["/api/analyze", "/api/plan", "/api/guide", "/api/document/preview", "/api/document/:format", "/api/custom/:format", "/api/photo",
       "/api/auth/register", "/api/auth/login", "/api/auth/logout", "/api/auth/forgot", "/api/auth/reset", "/api/auth/confirm", "/api/auth/link", "/api/auth/link/use"].map(path => ({ method: "POST", path, roles: ALL })),
   { method: "GET", path: "/api/ready", roles: ALL },
   // Provayder serverlari chaqiradi: imzo / Basic kalit handler ichida tekshiriladi (server/payGateways.js)
@@ -70,6 +73,10 @@ export const API = [
   { method: "POST", path: "/api/subscriptions",          roles: ["citizen", "lawyer", "org"] },
   { method: "POST", path: "/api/consultations",          roles: ["citizen", "lawyer", "org"] },
   { method: "POST", path: "/api/consultations/:id/:act", roles: ["citizen", "lawyer", "org"] },   // egasi — handler ichida tekshiriladi
+  { method: "GET",  path: "/api/consultations/:id/messages", roles: ["citizen", "lawyer", "org"] }, // «Ish xonasi»: faqat ikki ishtirokchi (handler ichida)
+  { method: "POST", path: "/api/invoices/:id/:act",      roles: ["citizen", "lawyer", "org"] },   // yurist hisobi: faqat ikki tomon (handler ichida)
+  { method: "GET",  path: "/api/esign/case/:id",         roles: ["citizen", "lawyer", "org"] },   // E-IMZO: imzolanadigan matn — faqat ikki ishtirokchi
+  { method: "POST", path: "/api/esign/case/:id",         roles: ["citizen", "lawyer", "org"] },
   { method: "POST", path: "/api/lawyers/apply",          roles: ["citizen"] },
   { method: "POST", path: "/api/lawyer/profile",         roles: ["lawyer"] },
   { method: "POST", path: "/api/lawyer/photo",           roles: ["lawyer"] },
@@ -77,8 +84,10 @@ export const API = [
   { method: "GET",  path: "/api/practice",               roles: ["lawyer", "org"], need: "pro" },
   { method: "GET",  path: "/api/cabinet",                roles: ["lawyer", "org"], need: "pro" },
   { method: "POST", path: "/api/cabinet",                roles: ["lawyer", "org"], need: "pro" },
+  { method: "POST", path: "/api/lawyer/act/:fmt",       roles: ["lawyer", "org"], need: "pro" },   // dalolatnoma / to‘lov hisobi (saqlanmaydi)
   ...["/api/company/records", "/api/company/records/:id", "/api/company/records/:id/:act", "/api/company/requisites", "/api/company/doc/:fmt", "/api/company/import"]
       .map(path => ({ method: "POST", path, roles: ["org"], need: "pro" })),                       // egasi / tashkilot — handler ichida
+  { method: "POST", path: "/api/company/approvals/:id/:act", roles: ["org"], need: "pro" },          // kelishish: tasdiqlash / rad / bekor / eslatma (handler ichida)
   { method: "POST", path: "/api/admin/:kind/:id/:act",   roles: ["admin", "moderator"] }        // moderator — faqat ADMIN_ACTS.moderator
 ];
 

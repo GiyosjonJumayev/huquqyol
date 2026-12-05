@@ -67,7 +67,26 @@ export async function createSession(res, req, userId){
   const token = randomBytes(32).toString("base64url");
   await q("insert into sessions(id, user_id, expires_at, ip, ua) values ($1, $2, now() + make_interval(days => $3), $4, $5)",
     [sha(token), userId, TTL_DAYS, req.ip || null, String(req.get("user-agent") || "").slice(0, 200)]);
+  await noteDevice(req, userId).catch(e => console.error("[device]", e.message));
   res.cookie(COOKIE, token, { httpOnly: true, sameSite: "lax", secure: req.secure, path: "/", maxAge: TTL_DAYS * 864e5 });
+}
+// Yangi qurilma: brauzer va OT izi (versiya raqamlarisiz) sha256 sifatida, oxirgi 10 tasi. Avval kirilmagan qurilmadan kirilsa —
+// e-pochtaga ogohlantirish (birinchi kirishda — ro‘yxatdan o‘tishda — xat yo‘q). Xato kirish oqimini to‘xtatmaydi.
+export function deviceOf(ua){
+  const s = String(ua || "");
+  const b = /Edg\//.test(s) ? "Edge" : /OPR\/|Opera/.test(s) ? "Opera" : /YaBrowser/.test(s) ? "Yandex" : /Firefox\//.test(s) ? "Firefox" : /Chrome\//.test(s) ? "Chrome" : /Safari\//.test(s) ? "Safari" : "?";
+  const o = /iPhone|iPad/.test(s) ? "iOS" : /Android/.test(s) ? "Android" : /Windows/.test(s) ? "Windows" : /Mac OS X|Macintosh/.test(s) ? "macOS" : /Linux/.test(s) ? "Linux" : "?";
+  return { label: `${b} · ${o}`, fp: sha(`${b}|${o}|${s.replace(/[\d._]+/g, "")}`).slice(0, 24) };
+}
+async function noteDevice(req, userId){
+  const d = deviceOf(req.get("user-agent"));
+  const u = await one("select email, devices as before from users where id = $1", [userId]);
+  await q("update users set devices = (array[$2::text] || array_remove(devices, $2::text))[1:10] where id = $1", [userId, d.fp]);
+  if (!u || !u.before?.length || u.before.includes(d.fp)) return;
+  const { sendMail, siteUrl } = await import("./mail.js"), link = siteUrl(req);
+  if (!link) return;
+  const when = new Date().toLocaleString(req.lang === "ru" ? "ru-RU" : "uz-UZ", { timeZone: process.env.TZ || "Asia/Tashkent", dateStyle: "medium", timeStyle: "short" });
+  await sendMail(u.email, "device", { lang: req.lang, vars: { device: d.label, when }, link: `${link}/xavfsizlik` });
 }
 // Admin roli ADMIN_EMAILS bo‘yicha: production’da faqat e-pochta egaligi tasdiqlangan bo‘lsa (aks holda birovning manzili bilan
 // birinchi ro‘yxatdan o‘tgan odam admin bo‘lib qolardi). SMTP yo‘q serverda: node scripts/make-admin.mjs <e-pochta>

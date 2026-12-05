@@ -180,6 +180,21 @@
     <div class="kicker seglabel" aria-hidden="true">{{toWhom}}</div>
     <div class="seg" role="group" aria-label="{{toWhom}}" id="seg"></div>
     <button class="missing" id="missing" type="button" hidden></button>
+    <p class="guiderow"><button class="btn primary sm" id="guideBtn" type="button" aria-controls="guide" aria-expanded="false" hidden>💬 {{guideOpen}}</button></p>
+    <section class="card guide" id="guide" aria-labelledby="guideH" hidden>
+      <div class="guidehead"><h2 class="sec2" id="guideH">💬 {{guideTitle}}</h2><span class="small muted" id="guideLeft"></span>
+        <button class="btn ghost sm" id="guideClose" type="button">{{guideClose}}</button></div>
+      <p class="small muted">{{guideLead}}</p>
+      <ol class="guidelog" id="guideLog" aria-live="polite"></ol>
+      <div class="guideopts" id="guideOpts" role="group" hidden></div>
+      <form class="guideform" id="guideForm" novalidate>
+        <label class="sr" for="guideIn">{{guideInput}}</label>
+        <input id="guideIn" autocomplete="off" maxlength="300" placeholder="{{guideInput}}">
+        <button class="btn primary" type="submit">{{guideSend}}</button>
+        <button class="btn ghost" id="guideSkip" type="button">{{guideSkip}}</button>
+      </form>
+      <p class="rowbtn"><button class="btn ghost sm" id="guideAgain" type="button" hidden>{{guideAgain}}</button></p>
+    </section>
     <div class="docgrid">
       <div><p class="small muted formnote">{{formNote}}</p><div id="docForm"></div><button class="btn ghost sm demo" id="demoFill" type="button">✎ {{demoFill}}</button></div>
       <div class="paperwrap">

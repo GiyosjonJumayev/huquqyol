@@ -5,6 +5,7 @@
 //    yurist bajarilganini belgilaydi. Platforma komissiyasi (COMMISSION_PCT, standart 10%) yuristdan undiriladi.
 //  • Katalog: admin tasdiqlagan yuristlar (litsenziya tekshirilgan) namuna profillar bilan birga chiqadi.
 import { submitReview, replyReview, moderateReview } from "./reviews.js";
+import { postMessage, unreadFor } from "./portal.js";
 import { q, one, tx, dbEnabled } from "./db.js";
 import { clean, ValidationError, vDocument, vForm } from "./validate.js";
 import { stats } from "./stats.js";
@@ -12,6 +13,8 @@ import { areaList } from "./business.js";
 import { COURTS, kbFor } from "./kb.js";
 import { adminPractice } from "./practice.js";
 import { adminPayment, audit } from "./billing.js";
+import { submitVerdict, reviewDue } from "./docReview.js";
+import { createInvoice } from "./invoices.js";
 
 export { PRICES } from "./billing.js";
 export const COMMISSION_PCT = Number(process.env.COMMISSION_PCT || 10);
@@ -31,6 +34,7 @@ const asCatalog = r => {
     services, photo: r.photo_at ? `/yuristlar/rasm/${r.id}?v=${new Date(r.photo_at).getTime()}` : null,
     contacts: { phone: r.phone, email: r.email || "", telegram: r.telegram || "", website: r.website || "" },
     license: { verified: false, number: r.license || "", issuer: r.license_issuer || "" }, userId: r.user_id ? Number(r.user_id) : null, orgId: r.org_id ? Number(r.org_id) : null,
+    review: Number(r.review_price) > 0 && r.review_days ? { price: Number(r.review_price), days: Number(r.review_days) } : null,
     rating: r.rating_n ? { avg: Number(r.rating_avg), n: Number(r.rating_n) } : null
   };
 };
@@ -41,7 +45,7 @@ export async function approvedLawyers(){
   if (!dbEnabled()) return [];
   try {
     const rows = (await q(`select p.id, p.user_id, (select org_id from users u where u.id = p.user_id) as org_id, p.kind, p.name, p.firm, p.headline, p.about, p.education, p.achievements, p.region, p.district, p.address, p.hours,
-        p.experience, p.langs, p.areas, p.formats, p.services, p.price, p.photo_at, p.phone, p.email, p.telegram, p.website, p.license, p.license_issuer,
+        p.experience, p.langs, p.areas, p.formats, p.services, p.price, p.review_price, p.review_days, p.photo_at, p.phone, p.email, p.telegram, p.website, p.license, p.license_issuer,
         (select round(avg(r.rating)::numeric, 1)::float from reviews r where r.lawyer_id = p.id and not r.hidden) as rating_avg,
         (select count(*)::int from reviews r where r.lawyer_id = p.id and not r.hidden) as rating_n
         from lawyer_profiles p where ${VISIBLE_SQL} order by p.id`)).rows;
@@ -90,14 +94,21 @@ export async function requestConsultation(req, res){
   const lawyerId = int(req.body?.lawyer, 1e12), message = clean(req.body?.message, 1500);
   const caseData = vCase(req.body);
   if (message.length < 10 && !caseData) throw err("message");
-  const p = await one("select id, user_id from lawyer_profiles where id = $1 and status = 'approved'", [lawyerId]);
+  const p = await one("select id, user_id, review_price, review_days from lawyer_profiles where id = $1 and status = 'approved'", [lawyerId]);
   if (!p) throw err("lawyerNotFound", 404);
   if (p.user_id && Number(p.user_id) === req.user.id) throw err("ownProfile");
+  // Hujjat tekshiruvi: narx va muddat yurist profilidan (brauzerdan kelgan narxga ishonilmaydi); ish paketi majburiy
+  const review = req.body?.kind === "review";
+  if (review && !(Number(p.review_price) > 0 && p.review_days)) throw err("rvNoService", 409);
+  if (review && !caseData) throw Object.assign(err("rvNeedCase"), { field: "shareCase" });
   const kb = kbFor("uz"), sc = caseData ? kb.SCENARIO_BY_ID[caseData.scenario] : typeof req.body?.scenario === "string" && kb.SCENARIO_BY_ID[req.body.scenario];
   const format = req.body?.format === "office" ? "office" : "online";
-  const c = await one(`insert into consultations(lawyer_id, citizen_id, scenario, domain, format, message, commission_pct, case_data, case_at)
-      values ($1,$2,$3,$4,$5,$6,$7,$8::jsonb, case when $8::jsonb is null then null else now() end) returning id`,
-    [p.id, req.user.id, sc?.id || null, sc?.domain || null, format, message || "—", COMMISSION_PCT, caseData ? JSON.stringify(caseData) : null]);
+  const c = await one(`insert into consultations(lawyer_id, citizen_id, scenario, domain, format, message, commission_pct, case_data, case_at,
+      kind, status, offer_price, offer_at, review_days)
+      values ($1,$2,$3,$4,$5,$6,$7,$8::jsonb, case when $8::jsonb is null then null else now() end,
+      $9, case when $9 = 'review' then 'offered' else 'requested' end, $10, case when $9 = 'review' then now() end, $11) returning id`,
+    [p.id, req.user.id, sc?.id || null, sc?.domain || null, review ? "online" : format, message || "—", COMMISSION_PCT, caseData ? JSON.stringify(caseData) : null,
+      review ? "review" : "consult", review ? Number(p.review_price) : null, review ? Number(p.review_days) : null]);
   await q("insert into lawyer_events(lawyer_ref, kind, domain, scenario) values ($1, 'request', $2, $3)", [`y${p.id}`, sc?.domain || null, sc?.id || null]);
   if (caseData){
     await audit(q, { userId: req.user.id, action: "case.share", target: `consultation:${c.id}`, data: { lawyer: Number(p.id), scenario: caseData.scenario }, ip: req.ip });
@@ -127,6 +138,13 @@ export async function actConsultation(req, res){
   const act = req.params.act, f = FLOW[act];
   if (act === "review") return submitReview(req, res);                     // fuqaro: bajarilgan ishga baho
   if (act === "reply") return replyReview(req, res);                       // yurist: bahoga javob
+  if (act === "message") return postMessage(req, res);                     // «Ish xonasi»: xabar yoki bosqich yangilanishi
+  if (act === "verdict") return submitVerdict(req, res);                   // hujjat tekshiruvi: yurist xulosasi
+  if (act === "invoice"){                                                  // yurist hisobi (pul to‘g‘ridan-to‘g‘ri yuristga)
+    const c = await caseFor(req.user, req.params.id);
+    if (!c) throw err("notFound", 404);
+    return createInvoice(req, res, c);
+  }
   // Fuqaro ish paketini istalgan vaqtda qaytarib oladi: ma’lumot bazadan o‘chiriladi, so‘rov o‘zi qoladi
   if (act === "withdraw"){
     const id = int(req.params.id, 1e12);
@@ -135,6 +153,7 @@ export async function actConsultation(req, res){
       const c = await one("select citizen_id from consultations where id = $1", [id]);
       throw c && Number(c.citizen_id) === req.user.id ? err("badState", 409) : err(c ? "forbidden" : "notFound", c ? 403 : 404);
     }
+    await q("delete from signatures where consultation_id = $1", [id]);
     await audit(q, { userId: req.user.id, action: "case.withdraw", target: `consultation:${id}`, ip: req.ip });
     return res.json({ ok: true });
   }
@@ -146,11 +165,14 @@ export async function actConsultation(req, res){
     const mine = f.who === "lawyer" ? Number(c.lawyer_user) === req.user.id : Number(c.citizen_id) === req.user.id;
     if (!mine) throw err("forbidden", 403);
     if (!f.from.includes(c.status)) throw err("badState", 409);
+    // Hujjat tekshiruvi: narx profilda belgilangan (o‘zgartirilmaydi), yakunlash — faqat xulosa bilan
+    if (c.kind === "review" && (act === "offer" || act === "complete")) throw err("badState", 409);
     if (act === "offer"){
       const price = int(req.body?.price, 1e10);
       await run("update consultations set status = 'offered', offer_price = $2, offer_note = $3, offer_at = now(), updated_at = now() where id = $1", [id, price, clean(req.body?.note, 500)]);
     } else {
       await run("update consultations set status = $2, updated_at = now() where id = $1", [id, f.to]);
+      if (act === "agree" && c.kind === "review") await run("update consultations set review_due = $2 where id = $1", [id, reviewDue(c.review_days)]);
       // Kelishuv tuzildi — platforma komissiyasi (yuristdan) hisob-faktura sifatida
       if (act === "agree" && Number(c.offer_price) > 0)
         await run("insert into payments(user_id, consultation_id, kind, amount, status, note) values ($1,$2,'commission',$3,'pending',$4)",
@@ -159,6 +181,7 @@ export async function actConsultation(req, res){
         await run("update payments set status = 'cancelled' where consultation_id = $1 and status = 'pending'", [id]);
         // Kelishuv bo‘lmadi — fuqaroning ish ma’lumotlari yuristda qolmaydi
         await run("update consultations set case_data = null, case_withdrawn_at = coalesce(case_withdrawn_at, now()) where id = $1 and case_data is not null", [id]);
+        await run("delete from signatures where consultation_id = $1", [id]);
       }
     }
   });
@@ -167,11 +190,15 @@ export async function actConsultation(req, res){
 export async function consultationsFor(user){
   const lawyer = await one("select id, status from lawyer_profiles where user_id = $1", [user.id]);
   const asCitizen = (await q(`select c.*, (c.case_data is not null) as has_case, p.name as lawyer_name, p.phone as lawyer_phone, p.email as lawyer_email,
-    rv.rating, rv.text as review_text, rv.reply as review_reply from consultations c
+    rv.rating, rv.text as review_text, rv.reply as review_reply,
+    (select count(*)::int from invoices i where i.consultation_id = c.id and i.status in ('sent','claimed')) as inv_open from consultations c
     join lawyer_profiles p on p.id = c.lawyer_id left join reviews rv on rv.consultation_id = c.id where c.citizen_id = $1 order by c.created_at desc limit 100`, [user.id])).rows;
   const asLawyer = lawyer ? (await q(`select c.*, (c.case_data is not null) as has_case, u.name as citizen_name, u.phone as citizen_phone, u.email as citizen_email,
-    rv.rating, rv.text as review_text, rv.reply as review_reply, rv.hidden as review_hidden from consultations c
+    rv.rating, rv.text as review_text, rv.reply as review_reply, rv.hidden as review_hidden,
+    (select count(*)::int from invoices i where i.consultation_id = c.id and i.status in ('sent','claimed')) as inv_open from consultations c
     join users u on u.id = c.citizen_id left join reviews rv on rv.consultation_id = c.id where c.lawyer_id = $1 order by c.created_at desc limit 200`, [lawyer.id])).rows : [];
+  const unread = await unreadFor(user.id);
+  for (const c of [...asCitizen, ...asLawyer]) c.unread = unread.get(Number(c.id)) || 0;
   return { lawyer, asCitizen, asLawyer };
 }
 

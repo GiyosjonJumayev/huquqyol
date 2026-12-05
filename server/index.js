@@ -15,13 +15,16 @@ import { attachUser, register, login, logout, changePassword, requestLink, useLi
 import { clean } from "./validate.js";
 import { accessMiddleware, HOME, navFor, roleOf } from "./access.js";
 import { approvedLawyers, recordView, applyToDb, requestConsultation, actConsultation, consultationsFor, adminAct, adminStats, photoQueue, platformStats, caseFor } from "./market.js";
-import { casePage } from "./casePage.js";
+import { casePage, verifyPage } from "./casePage.js";
+import { guideStep } from "./guide.js";
+import { actInvoice, invoicesOf, invoiceFor, invoiceDoc } from "./invoices.js";
 import { audit } from "./billing.js";
 import { regionOfForm, REGIONS } from "./regions.js";
 import { loginPage, registerPage, linkPage, accountPage, adminPage, applyPage, forbiddenPage } from "./accountPages.js";
-import { counterparties, activity, importRecords } from "./company.js";
+import { counterparties, activity, importRecords, SECTION, healthChecks } from "./company.js";
 import { companyCtx, dashboard, listRecords, getRecord, createRecord, updateRecord, actRecord, saveRequisites, fillTemplate, letterhead, toCsv, toIcs, allActive, KINDS, todayISO } from "./company.js";
 import { companyPage, sectionOf } from "./companyPages.js";
+import { actApproval, approvalsOf, approvalStates, APPROVABLE } from "./approvals.js";
 import { reviewsOf, recentReviews } from "./reviews.js";
 import { proStatus, myProfile, saveProfile, saveAreas, savePhoto, sendPhoto, getCabinet, putCabinet, lawyerStats } from "./lawyer.js";
 import { getPractice, practiceCounts, customActs } from "./practice.js";
@@ -39,6 +42,9 @@ initDb();
 import { securityHeaders, requireJson, rateLimit, sameOrigin, httpsRedirect } from "./security.js";
 import { vAnalyze, vPlan, vDocument } from "./validate.js";
 import { cyrillicModel } from "../public/translit.js";
+import { messagesOf, markRead, getMessages } from "./portal.js";
+import { prepareCase, signCase, signaturesFor, lookupCode, normCode } from "./esign.js";
+import { vFeeDoc, feeModel } from "./feeDocs.js";
 import { domainCardsHTML, examplesHTML, siteNav, siteFooter, a11yDialogHTML } from "../public/shared.js";
 import { makeT, LANGS, HTML_LANG } from "../public/i18n.js";
 import { resolveLang, parseLang, deepCyr, msg, LANG_COOKIE } from "./i18n.js";
@@ -101,6 +107,10 @@ app.post("/api/lawyer/photo", apiLimit, rateLimit({ max: 20, name:"lphoto" }), s
 app.post("/api/cabinet", apiLimit, rateLimit({ max: 120, name:"cab" }), sameOrigin, requireJson, express.json({ limit: "1mb", strict: true }), ...langUser, wrapEarly(putCabinet));
 app.post("/api/team/cabinet", apiLimit, rateLimit({ max: 120, name:"tcab" }), sameOrigin, requireJson, express.json({ limit: "1mb", strict: true }), ...langUser, wrapEarly(putTeamCabinet));
 // Kompaniya: Excel (CSV) importi — 1000 qatorgacha (kattaroq tana)
+// Yurist: dalolatnoma va to‘lov hisobi (qatorlar ko‘p bo‘lishi mumkin — 256 KB tana; hech narsa saqlanmaydi)
+app.post("/api/lawyer/act/:fmt", apiLimit, rateLimit({ max: 30, name:"feedoc" }), sameOrigin, requireJson, express.json({ limit: "256kb", strict: true }), ...langUser, wrapEarly(feeDoc));
+// E-IMZO imzosi: PKCS#7 (base64) sertifikatlar zanjiri bilan 32 KB dan oshishi mumkin
+app.post("/api/esign/case/:id", apiLimit, rateLimit({ max: 20, name:"esign" }), sameOrigin, requireJson, express.json({ limit: "128kb", strict: true }), ...langUser, wrapEarly(signCase));
 app.post("/api/company/import", apiLimit, rateLimit({ max: 20, name:"cimport" }), sameOrigin, requireJson, express.json({ limit: "1mb", strict: true }), ...langUser, wrapEarly(importRecords));
 app.use("/api", apiLimit, sameOrigin, requireJson, express.json({ limit: "32kb", strict: true }));
 app.use((req, res, next) => { req.lang = resolveLang(req); next(); });
@@ -108,6 +118,15 @@ app.use(attachUser);
 app.use(guard);                       // kirish huquqlari: server/access.js (barcha sahifa va /api yo‘llari)
 
 // Fayl nomi: faqat xavfsiz belgilar (sarlavhaga in’ektsiya bo‘lmasligi uchun)
+async function feeDoc(req, res){
+  const fmt = req.params.fmt;
+  if (fmt !== "docx" && fmt !== "pdf") return res.status(404).json({ error: msg(req.lang, "format") });
+  const lang = parseLang(req.body?.lang) || req.lang, v = vFeeDoc(req.body, req.user?.name);
+  const model = feeModel(v, base(lang)), out = lang === "cyr" ? cyrillicModel(model) : model;
+  const buf = fmt === "docx" ? await toDocx(out) : await toPdf(out);
+  res.set({ "Content-Type": fmt === "docx" ? "application/vnd.openxmlformats-officedocument.wordprocessingml.document" : "application/pdf",
+    "Content-Disposition": `attachment; filename="${safeName(`${v.kind === "act" ? "dalolatnoma" : "hisob"}${v.number ? "-" + v.number : ""}.${fmt}`)}"`, "Cache-Control": "private, no-store" }).send(buf);
+}
 const safeName = s => String(s).replace(/[^A-Za-z0-9._-]/g, "_").slice(0, 120);
 const wrap = fn => (req, res, next) => Promise.resolve(fn(req, res)).catch(next);
 
@@ -156,6 +175,8 @@ app.post("/api/plan", rateLimit({ max: 120, name:"plan" }), (req, res) => {
 });
 
 app.post("/api/document/preview", rateLimit({ max: 240, name:"preview" }), (req, res) => res.json(buildModel(req)));
+// «Savol-javob»: yetishmayotgan maydonni bittadan so‘rash (server hech narsa saqlamaydi)
+app.post("/api/guide", rateLimit({ max: 120, name:"guide" }), wrap(async (req, res) => res.json(await guideStep(req.body))));
 
 app.post("/api/document/:format", rateLimit({ max: 30, name:"file" }), wrap(async (req, res) => {
   const fmt = req.params.format;
@@ -219,10 +240,14 @@ app.post("/api/team/invite/:ref/cancel", needDb, wrap(cancelInvite));
 app.post("/api/team/accept", needDb, wrap(acceptInvite));
 app.post("/api/team/members/:id/remove", needDb, wrap(removeMember));
 app.get("/api/team/cabinet", needDb, wrap(getTeamCabinet));
+app.get("/api/esign/case/:id", needDb, wrap(prepareCase));
+// «Ish xonasi»: yangi xabarlar (faqat ikki ishtirokchi — handler ichida)
+app.get("/api/consultations/:id/messages", needDb, wrap(getMessages));
 // Obuna va kelishuvlar
 app.post("/api/subscriptions", needDb, rateLimit({ max: Number(process.env.AUTH_RATE || 10) * 2, name:"sub" }), wrap(subscribe));
 app.post("/api/consultations", needDb, rateLimit({ max: 10, name:"cons" }), wrap(requestConsultation));
 app.post("/api/consultations/:id/:act", needDb, rateLimit({ max: 60, name:"consact" }), wrap(actConsultation));
+app.post("/api/invoices/:id/:act", needDb, rateLimit({ max: 30, name:"invact" }), wrap(actInvoice));
 // Admin amallari
 app.post("/api/admin/:kind/:id/:act", needDb, wrap(adminAct));
 // Kompaniya ish joyi (yozish — obuna bilan: server/access.js need:"pro")
@@ -230,6 +255,7 @@ const cLimit = rateLimit({ max: 120, name:"company" });
 app.post("/api/company/records", needDb, cLimit, wrap(createRecord));
 app.post("/api/company/records/:id", needDb, cLimit, wrap(updateRecord));
 app.post("/api/company/records/:id/:act", needDb, cLimit, wrap(actRecord));
+app.post("/api/company/approvals/:id/:act", needDb, cLimit, wrap(actApproval));
 app.post("/api/company/requisites", needDb, cLimit, wrap(saveRequisites));
 app.post("/api/company/doc/:fmt", needDb, rateLimit({ max: 30, name:"cdoc" }), wrap(async (req, res) => {
   const fmt = req.params.fmt;
@@ -360,14 +386,41 @@ app.get("/hisob/ish/:id", (req, res, next) => dbEnabled() ? next() : res.status(
   const c = await caseFor(a.user, a.id);
   if (!c) return null;
   if (c.side === "lawyer" && c.case_data) await audit(q, { userId: a.user.id, action: "case.view", target: `consultation:${c.id}`, ip: a.req.ip });
-  return casePage({ ...a, c });
+  const messages = await messagesOf(c.id, a.user.id);
+  if (messages.some(m => !m.mine && !m.read)) await markRead(c.id, a.user.id);
+  const invoices = await invoicesOf(c.id);
+  const payout = c.side === "lawyer" ? !!(await one("select payout is not null as ok from lawyer_profiles where id = $1", [c.lawyer_id]))?.ok : false;
+  return casePage({ ...a, c, messages, signatures: await signaturesFor(c, a.user.id), invoices, payout });
 }));
+// Yurist hisobi (PDF / Word): to‘langanidan keyin «To‘langan» qatori bilan — chek o‘rnida
+app.get("/hisob/hisobvaraq/:id/:fmt", (req, res, next) => (async () => {
+  const fmt = req.params.fmt;
+  if (!dbEnabled() || (fmt !== "docx" && fmt !== "pdf")) return next();
+  const i = await invoiceFor(req.user, req.params.id);
+  if (!i) return next();
+  const lang = base(req.lang), sc = i.scenario && kbFor(lang).SCENARIO_BY_ID[i.scenario];
+  const m = feeModel(vFeeDoc(invoiceDoc(i, sc ? sc.title : `№ ${i.consultation_id}`), i.lawyer_name), lang);
+  const model = req.lang === "cyr" ? cyrillicModel(m) : m;
+  const buf = fmt === "docx" ? await toDocx(model) : await toPdf(model);
+  res.set({
+    "Content-Type": fmt === "docx" ? "application/vnd.openxmlformats-officedocument.wordprocessingml.document" : "application/pdf",
+    "Content-Disposition": `attachment; filename="${safeName(`HuquqYol-hisob-${i.number}.${fmt}`)}"`, "Cache-Control": "private, no-store"
+  }).send(buf);
+})().catch(next));
 app.get("/hisob/ish/:id/:fmt", (req, res, next) => (async () => {
   const fmt = req.params.fmt;
   if (!dbEnabled() || (fmt !== "docx" && fmt !== "pdf")) return next();
   const c = await caseFor(req.user, req.params.id);
   if (!c?.case_data) return next();
   const d = c.case_data, m = documentModel({ ...d, lang: base(d.lang) }), model = d.lang === "cyr" ? cyrillicModel(m) : m;
+  // E-IMZO imzolari hujjat oxirida: imzochi, vaqt va tekshirish kodi (/imzo/KOD)
+  const sigs = await signaturesFor(c, req.user.id), ru = d.lang === "ru";
+  if (sigs.length){
+    const site = (process.env.PUBLIC_HOST ? `https://${process.env.PUBLIC_HOST}` : `${req.protocol}://${req.get("host")}`);
+    const when = x => new Intl.DateTimeFormat("en-GB", { day: "2-digit", month: "2-digit", year: "numeric", hour: "2-digit", minute: "2-digit", hourCycle: "h23", timeZone: process.env.TZ || "Asia/Tashkent" }).format(new Date(x)).replace(/\//g, ".");
+    const lbl = d.lang === "cyr" ? "Электрон рақамли имзолар (E-IMZO)" : ru ? "Электронные цифровые подписи (E-IMZO)" : "Elektron raqamli imzolar (E-IMZO)";
+    model.blocks.push({ t: "lbl", text: lbl }, { t: "list", items: sigs.map(s => [{ v: `${s.cn}${s.org ? `, ${s.org}` : ""} — ${when(s.signedAt || s.at)}; ${ru ? "проверка" : d.lang === "cyr" ? "текшириш" : "tekshirish"}: ${site}/imzo/${s.code}` }]) });
+  }
   const buf = fmt === "docx" ? await toDocx(model) : await toPdf(model);
   if (c.side === "lawyer") await audit(q, { userId: req.user.id, action: "case.download", target: `consultation:${c.id}`, data: { fmt }, ip: req.ip });
   res.set({
@@ -375,6 +428,13 @@ app.get("/hisob/ish/:id/:fmt", (req, res, next) => (async () => {
     "Content-Disposition": `attachment; filename="${safeName(`HuquqYol-ish-${c.id}-${model.scenario}.${fmt}`)}"`, "Cache-Control": "private, no-store"
   }).send(buf);
 })().catch(next));
+app.get("/imzo", bizPage(a => verifyPage({ ...a })));
+app.get("/imzo/:code", (req, res, next) => dbEnabled() ? next() : res.status(503).type("text").send("DB"), bizPage(async a => {
+  const raw = String(a.req.params.code || ""), code = normCode(raw);
+  if (code !== raw) { a.res.redirect(301, code ? `/imzo/${encodeURIComponent(code)}` : "/imzo"); return REDIRECTED; }
+  a.res.set("X-Robots-Tag", "noindex");
+  return verifyPage({ ...a, code, r: await lookupCode(code) });
+}));
 app.get("/yuristlar/:id", bizPage(async args => {
   const reviews = dbEnabled() && /^y\d+$/.test(args.id) ? await reviewsOf(Number(args.id.slice(1))) : [];
   const h = lawyerPage({ ...args, reviews }); if (h) recordView(args.id, args.query.soha); return h;
@@ -392,11 +452,19 @@ app.get("/mavzu", (req, res) => {
 app.get("/kompaniya", (req, res, next) => dbEnabled() ? next() : res.status(503).type("text").send("DB"), bizPage(async a => {
   const ctx = await companyCtx(a.user);
   if (!ctx) return null;
-  const b = sectionOf(a.query.b), K = { shartnomalar: "contract", muddatlar: "deadline", xatlar: "letter", kutubxona: "doc" }[b];
+  const b = sectionOf(a.query.b), K = KINDS.find(k => SECTION[k] === b);
   const dash = await dashboard(ctx.org.id);
-  const nav = { shartnomalar: { n: dash.by.contract.active, alert: dash.by.contract.overdue + dash.by.contract.soon }, muddatlar: { n: dash.by.deadline.active, alert: dash.by.deadline.overdue + dash.by.deadline.soon },
-    xatlar: { n: dash.by.letter.active, alert: dash.by.letter.overdue + dash.by.letter.soon }, kutubxona: { n: dash.by.doc.active, alert: dash.by.doc.overdue + dash.by.doc.soon } };
-  const data = { dash, nav };
+  const nav = Object.fromEntries(KINDS.map(k => [SECTION[k], { n: dash.by[k].active, alert: dash.by[k].overdue + dash.by[k].soon }]));
+  const data = { dash, nav, health: healthChecks(dash, ctx.org, ctx.members.length) };
+  // Kelishish: mendan kutilayotganlar soni (menyu va panel), yozuvlar holati (reestr)
+  data.myTurn = (await approvalsOf(ctx.org.id, a.user.id, "menga")).length;
+  nav.kelishuv = { n: data.myTurn, alert: data.myTurn };
+  if (b === "kelishuv"){
+    const view = ["menga", "men", "hammasi"].includes(a.query.kimdan) ? a.query.kimdan : data.myTurn ? "menga" : "hammasi";
+    data.view = view; data.approvals = await approvalsOf(ctx.org.id, a.user.id, view);
+    if (a.query.yuborish){ const r = await getRecord(ctx.org.id, a.query.yuborish); data.sendRec = r && APPROVABLE.includes(r.kind) && r.status === "active" ? r : null; }
+  }
+  if (K && APPROVABLE.includes(K)) data.apState = await approvalStates(ctx.org.id);
   if (K){
     data.rows = await listRecords(ctx.org.id, K, { holat: a.query.holat, qidir: a.query.q, muddat: a.query.muddat, assignee: a.query.meniki === "1" ? a.user.id : null });
     if (a.query.id){ const r = await getRecord(ctx.org.id, a.query.id); data.record = r?.kind === K ? r : null; }

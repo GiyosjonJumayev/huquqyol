@@ -50,6 +50,14 @@ const T = {
   profile: ["Profilni ko‘rish", "Открыть профиль"],
   langs: ["Tillar", "Языки"],
   about: ["Men haqimda", "Обо мне"], areas: ["Faoliyat sohalari", "Сферы практики"], services: ["Xizmatlar va narxlar", "Услуги и цены"],
+  rvBadge: ["Hujjat tekshiruvi: {p} · {d} ish kuni", "Проверка документа: {p} · {d} раб. дн."],
+  rvSvc: ["Hujjat tekshiruvi — yozma xulosa (qat’iy narx)", "Проверка документа — письменное заключение (фикс. цена)"], rvDur: ["{d} ish kuni", "{d} раб. дн."],
+  fService: ["Xizmat", "Услуга"], fReview: ["Hujjat tekshiruvi (qat’iy narx)", "Проверка документа (фикс. цена)"],
+  rqKind: ["Sizga nima kerak?", "Что вам нужно?"],
+  rqConsult: ["Maslahat yoki ish yuritish — narxni yurist taklif qiladi", "Консультация или ведение дела — цену предложит юрист"],
+  rqReview: ["Hujjatimni ko‘rib chiqsin — {p}, {d} ish kunida yozma xulosa", "Проверить мой документ — {p}, письменное заключение за {d} раб. дн."],
+  rqReviewNote: ["Yurist reja va arizangizni o‘qib, nimani tuzatish kerakligini yozib beradi. Narx oldindan belgilangan; rozi bo‘lsangiz, muddat shu kundan boshlanadi.", "Юрист прочитает план и заявление и напишет, что исправить. Цена известна заранее; срок начнётся со дня вашего согласия."],
+  rqReviewNeed: ["Hujjat tekshiruvi uchun avval reja va ariza tayyorlang.", "Для проверки документа сначала подготовьте план и заявление."],
   svc: ["Xizmat", "Услуга"], dur: ["Davomiyligi", "Длительность"], fmt: ["Shakli", "Формат"], price: ["Narxi", "Цена"],
   where: ["Manzil va ish vaqti", "Адрес и часы работы"], contacts: ["Aloqa", "Контакты"], phone: ["Telefon", "Телефон"], email: ["E-pochta", "Эл. почта"],
   howTitle: ["Qanday murojaat qilinadi", "Как обратиться"],
@@ -101,7 +109,7 @@ const T = {
 const FEAT = {
   free: [["Vaziyat tahlili va huquqiy reja", "Анализ ситуации и правовой план"], ["{docs} ta hujjat shabloni: talabnoma, shikoyat, da’vo arizasi", "{docs} шаблонов: претензии, жалобы, иски"],
     ["PDF va DOCX, uch tilda", "PDF и DOCX на трёх языках"], ["Muddatlar kalendari va eslatma", "Календарь сроков и напоминание"], ["Yurist va advokatlar katalogi", "Каталог юристов и адвокатов"]],
-  pro: [["Yo‘nalish kutubxonasi: sohangizning qonun, nizom, buyruqlari va to‘ldiriladigan shablonlari", "Библиотека направления: законы, положения, приказы и заполняемые шаблоны вашей сферы"], ["Mijozlar va ishlar kartotekasi", "Картотека клиентов и дел"], ["Barcha muddatlar bitta kalendarda (.ics eksport)", "Все сроки в одном календаре (экспорт .ics)"],
+  pro: [["Yo‘nalish kutubxonasi: sohangizning qonun, nizom, buyruqlari va to‘ldiriladigan shablonlari", "Библиотека направления: законы, положения, приказы и заполняемые шаблоны вашей сферы"], ["Vaqt va hisob-kitob: taymer, to‘lovlar, qarz; bir tugmada dalolatnoma va to‘lov hisobi", "Время и расчёты: таймер, оплаты, долги; акт и счёт в один клик"], ["Mijozlar va ishlar kartotekasi", "Картотека клиентов и дел"], ["Barcha muddatlar bitta kalendarda (.ics eksport)", "Все сроки в одном календаре (экспорт .ics)"],
     ["O‘z blankasi: barcha hujjatlar sizning rekvizitlaringiz bilan", "Свой бланк: все документы с вашими реквизитами"], ["Shablon tahriri: o‘z shablonlaringiz, PDF va DOCX", "Редактор шаблонов: свои шаблоны, PDF и DOCX"],
     ["Katalogda profil — yangi mijozlar", "Профиль в каталоге — новые клиенты"], ["Pro belgisi va katalogda yuqori o‘rin", "Значок Pro и приоритет в каталоге"], ["Ma’lumotlar barcha qurilmalaringizda, zaxira nusxa (JSON)", "Данные на всех ваших устройствах, резервная копия (JSON)"]],
   firma: [["Firma profili va jamoa a’zolari katalogda", "Профиль фирмы и сотрудников в каталоге"], ["Umumiy firma blankasi", "Общий бланк фирмы"], ["Jamoa: {seats} tagacha a’zo, umumiy kartoteka va vazifalar taqsimoti", "Команда: до {seats} человек, общая картотека и распределение задач"]],
@@ -111,6 +119,8 @@ const FEAT = {
 };
 FEAT.biznes = [["Shartnomalar reestri: kontragent, summa, muddat; tugashidan oldin eslatma", "Реестр договоров: контрагент, сумма, срок; напоминание до окончания"],
   ["Muddatlar kalendari: litsenziya, ishonchnoma, hisobot — takrorlanadigan eslatmalar (.ics)", "Календарь сроков: лицензии, доверенности, отчёты — повторяющиеся напоминания (.ics)"],
+  ["Ishonchnoma va litsenziyalar reestri: muddati tugashidan oldin ogohlantirish", "Реестр доверенностей и лицензий: предупреждение до истечения срока"],
+  ["«Huquqiy holat» ko‘rsatkichi: xavflar va ularni tuzatish yo‘li bir sahifada", "Показатель «Правовое состояние»: риски и как их исправить на одной странице"],
   ["Kiruvchi va chiquvchi xatlar jurnali: avtomatik raqam va javob muddati", "Журнал входящих и исходящих писем: автономер и срок ответа"],
   ["Kompaniya blankasida tayyor hujjatlar: buyruq, pretenziya, shartnoma, dalolatnoma, qaror", "Готовые документы на бланке компании: приказ, претензия, договор, акт, решение"],
   ["Ichki hujjatlar kutubxonasi va faoliyatga oid qonunlar (lex.uz)", "Библиотека внутренних документов и законы по деятельности (lex.uz)"],
@@ -141,9 +151,9 @@ const districtName = (name, region, lang) => {
   return COURTS.regions.find(x => x.name === region)?.districts.find(d => d.name === name)?.cyr || name;
 };
 export function filterLawyers(q = {}, all = LAWYERS){
-  const area = q.soha, region = q.hudud, format = q.shakl, kind = q.kim;
+  const area = q.soha, region = q.hudud, format = q.shakl, kind = q.kim, review = q.xizmat === "tekshiruv";
   return all.filter(l => (!area || l.areas.includes(area)) && (!region || l.region === region)
-      && (!format || l.formats.includes(format)) && (!kind || l.kind === kind))
+      && (!format || l.formats.includes(format)) && (!kind || l.kind === kind) && (!review || l.review))
     .sort((a, b) => (b.plan !== "free") - (a.plan !== "free") || (area ? a.areas.indexOf(area) - b.areas.indexOf(area) : 0) || b.experience - a.experience);
 }
 function minPrice(l){
@@ -216,6 +226,7 @@ function lawyerCard(l, lang, qs){
       <p class="head">${esc(pick(l.headline, lang))}</p>
       <ul class="chips">${l.areas.map(a => `<li>${esc(areas.find(x => x.id === a)?.title || a)}</li>`).join("")}</ul>
       <p class="meta">${l.formats.map(f => esc(t(f))).join(" · ")} · ${esc(l.langs.map(x => x.toUpperCase()).join(" / "))}</p>
+      ${l.review ? `<p><span class="tag rv">📄 ${esc(t("rvBadge", { p: money(l.review.price, lang), d: l.review.days }))}</span></p>` : ""}
     </div>
     <div class="lwside"><p class="price">${mp === 0 ? esc(t("free")) : esc(t("from", { p: money(mp, lang) }))}</p><a class="btn ghost" href="/yuristlar/${l.id}${qs}">${esc(t("profile"))}</a></div>
   </article>`;
@@ -223,7 +234,7 @@ function lawyerCard(l, lang, qs){
 export function lawyersPage({ lang, cssHref, fs, query = {}, user, accHref, extra = [] }){
   const t = tr(lang), areas = areaList(lang);
   const q = { soha: areas.some(a => a.id === query.soha) ? query.soha : "", hudud: COURTS.regions.some(r => r.name === query.hudud) ? query.hudud : "",
-    shakl: ["online", "office"].includes(query.shakl) ? query.shakl : "", kim: ["advokat", "yurist", "firma"].includes(query.kim) ? query.kim : "" };
+    shakl: ["online", "office"].includes(query.shakl) ? query.shakl : "", kim: ["advokat", "yurist", "firma"].includes(query.kim) ? query.kim : "", xizmat: query.xizmat === "tekshiruv" ? "tekshiruv" : "" };
   const sc = query.holat && kbFor(lang === "ru" ? "ru" : "uz").SCENARIO_BY_ID[query.holat];
   if (sc && !query.soha) q.soha = sc.domain;
   const tartib = ["baho", "tajriba", "narx"].includes(query.tartib) ? query.tartib : "";
@@ -247,6 +258,7 @@ export function lawyersPage({ lang, cssHref, fs, query = {}, user, accHref, extr
       ${sel("hudud", t("fRegion"), COURTS.regions.map(r => [r.name, regionName(r.name, lang)]))}
       ${sel("shakl", t("fFormat"), [["online", t("online")], ["office", t("office")]])}
       ${sel("kim", t("fKind"), [["advokat", t("advokat")], ["yurist", t("yurist")], ["firma", t("firma")]])}
+      ${sel("xizmat", t("fService"), [["tekshiruv", t("fReview")]])}
       <label class="ff"><span>${esc(t("sortBy"))}</span><select name="tartib">${[["", t("sortDef")], ["baho", t("sortRate")], ["tajriba", t("sortExp")], ["narx", t("sortPrice")]].map(([v, n]) => `<option value="${v}"${tartib === v ? " selected" : ""}>${esc(n)}</option>`).join("")}</select></label>
       <div class="fact"><button class="btn primary" type="submit">${esc(t("fFind"))}</button>${qs ? `<a class="btn ghost" href="/yuristlar">${esc(t("fReset"))}</a>` : ""}</div>
     </form>
@@ -267,8 +279,9 @@ export function lawyerPage({ lang, cssHref, fs, id, query = {}, user, accHref, e
   const l = [...extra, ...LAWYERS].find(x => x.id === id);
   if (!l) return null;
   const t = tr(lang), areas = areaList(lang);
-  const qs = new URLSearchParams(Object.entries(query).filter(([k, v]) => ["soha", "hudud", "shakl", "kim"].includes(k) && typeof v === "string" && v.length < 80)).toString();
-  const svc = l.services.map(s => `<tr><th scope="row">${esc(pick(s.name, lang))}</th><td>${s.min ? esc(t("min", { n: s.min })) : "—"}</td><td>${esc(t(s.format))}</td><td class="numc">${s.price === 0 ? esc(t("free")) : esc(s.from ? t("from", { p: money(s.price, lang) }) : money(s.price, lang))}</td></tr>`).join("");
+  const qs = new URLSearchParams(Object.entries(query).filter(([k, v]) => ["soha", "hudud", "shakl", "kim", "xizmat"].includes(k) && typeof v === "string" && v.length < 80)).toString();
+  const rvRow = l.review ? `<tr class="rvrow"><th scope="row">📄 ${esc(t("rvSvc"))}</th><td>${esc(t("rvDur", { d: l.review.days }))}</td><td>${esc(t("online"))}</td><td class="numc">${esc(money(l.review.price, lang))}</td></tr>` : "";
+  const svc = rvRow + l.services.map(s => `<tr><th scope="row">${esc(pick(s.name, lang))}</th><td>${s.min ? esc(t("min", { n: s.min })) : "—"}</td><td>${esc(t(s.format))}</td><td class="numc">${s.price === 0 ? esc(t("free")) : esc(s.from ? t("from", { p: money(s.price, lang) }) : money(s.price, lang))}</td></tr>`).join("");
   // Namuna profilda aloqa ma’lumotlari havola emas va «namuna — ishlamaydi» deb belgilanadi
   const fake = `<span class="fakec">${esc(t("fakeContact"))}</span>`;
   const row = (label, value, link) => `<li><span>${esc(label)}:</span> ${l.demo ? `<span class="mono">${esc(value)}</span> ${fake}` : link}</li>`;
@@ -320,12 +333,16 @@ function requestBox(l, lang, user, query){
   // Ish paketi (reja + ariza) brauzerdagi ma’lumotdan yig‘iladi (public/account.js) — faqat fuqaro belgilasa yuboriladi
   return `<h2 id="reqH">${esc(t("reqTitle"))}</h2><form class="kform" data-api="/api/consultations" data-case="${sc ? esc(sc.id) : ""}" aria-labelledby="reqH">
     <input type="hidden" name="lawyer" value="${l.dbId}">${sc ? `<input type="hidden" name="scenario" value="${esc(sc.id)}"><p class="small">${esc(cy(sc.title, lang))}</p>` : ""}
+    ${l.review ? `<fieldset class="rqkind"><legend>${esc(t("rqKind"))}</legend>
+      <label class="check"><input type="radio" name="kind" value="consult"${query.xizmat === "tekshiruv" ? "" : " checked"}> ${esc(t("rqConsult"))}</label>
+      <label class="check"><input type="radio" name="kind" value="review" data-review${query.xizmat === "tekshiruv" ? " checked" : ""}> ${esc(t("rqReview", { p: money(l.review.price, lang), d: l.review.days }))}</label>
+      <p class="small muted" data-review-note>${esc(t("rqReviewNote"))}</p><p class="small warn" data-review-need hidden>${esc(t("rqReviewNeed"))}</p></fieldset>` : ""}
     <fieldset class="casebox" data-case-box hidden><legend>${esc(t("caseLegend"))}</legend>
       <label class="check"><input type="checkbox" name="shareCase"${query.yuborish === "1" ? " checked" : ""}> ${esc(t("caseShare"))}</label>
       <ul class="casesum small" data-case-sum></ul>
       <p class="small muted">${esc(t("caseNote"))}</p></fieldset>
     <p class="small muted" data-case-none hidden>${esc(t("caseNone"))} <a href="/">${esc(t("caseMake"))}</a></p>
-    <div class="field"><label for="rq_fmt">${esc(t("fmt"))}</label><select id="rq_fmt" name="format">${l.formats.map(f => `<option value="${f}">${esc(t(f))}</option>`).join("")}</select></div>
+    <div class="field" data-consult-only><label for="rq_fmt">${esc(t("fmt"))}</label><select id="rq_fmt" name="format">${l.formats.map(f => `<option value="${f}">${esc(t(f))}</option>`).join("")}</select></div>
     <div class="field"><label for="rq_msg">${esc(t("reqMsg"))}</label><textarea id="rq_msg" name="message" required minlength="10" maxlength="1500" rows="5" data-case-optional></textarea></div>
     <button class="btn primary" type="submit">${esc(t("reqSend"))}</button><p class="err" data-err hidden></p>
     <p class="small muted">${esc(t("reqNote"))}</p></form>`;
@@ -403,9 +420,9 @@ const PV = {
   h5: ["Cookie", "Cookie"],
   p5: ["hy_lang — til, hy_fs — shrift o‘lchami, hy_theme — mavzu, hy_photo — rasm paneli yopilgani. Hisobga kirsangiz — kirish uchun sessiya cookie (HttpOnly).", "hy_lang — язык, hy_fs — размер шрифта, hy_theme — тема, hy_photo — закрыта ли панель фото. Если вы вошли в аккаунт — cookie сессии (HttpOnly, только для входа)."],
   h6: ["Hisob", "Аккаунт"],
-  p6: ["Ro‘yxatdan o‘tsangiz, e-pochta, ism, telefon (ixtiyoriy) va rol bazada saqlanadi; parol faqat xesh ko‘rinishida. Yuristga so‘rov yuborsangiz, xabaringizni o‘sha yurist ko‘radi. «Reja va arizamni yuborish»ni belgilasangiz, ariza maydonlari, sana va dalillar ro‘yxati bazada saqlanadi va faqat siz hamda o‘sha yurist ko‘radi; siz ularni istalgan vaqtda qaytarib olasiz, so‘rov rad etilsa yoki bekor qilinsa darhol, yopilgan ishlarda 90 kundan keyin o‘chiriladi. Kompaniya hisobida shartnomalar, muddatlar, xatlar va rekvizitlar bazada saqlanadi va faqat shu kompaniya jamoasiga ko‘rinadi; ularni istalgan vaqtda Excel’ga yuklab olish yoki o‘chirish mumkin, hisob o‘chirilsa — kompaniya yozuvlari ham o‘chadi. Bajarilgan ish uchun yuristga baho qo‘ysangiz, baho, izoh va qisqartirilgan ismingiz (masalan, «Aziza K.») yurist profilida hammaga ko‘rinadi; izohga telefon va manzil yozmang.", "При регистрации в базе хранятся эл. почта, имя, телефон (необязательно) и роль; пароль — только в виде хеша. Если вы отправите запрос юристу, ваше сообщение увидит этот юрист. Если отметить «отправить план и заявление», поля заявления, дата и список доказательств хранятся в базе и видны только вам и этому юристу; их можно отозвать в любой момент, при отклонении или отмене запроса они удаляются сразу, по закрытым делам — через 90 дней. В аккаунте компании договоры, сроки, письма и реквизиты хранятся в базе и видны только команде этой компании; их можно в любой момент выгрузить в Excel или удалить, при удалении аккаунта записи компании тоже удаляются. Если вы оцените юриста за выполненное дело, оценка, комментарий и сокращённое имя (например, «Азиза К.») будут видны всем в профиле юриста; не пишите в комментарии телефон и адрес."],
+  p6: ["Ro‘yxatdan o‘tsangiz, e-pochta, ism, telefon (ixtiyoriy) va rol bazada saqlanadi; parol faqat xesh ko‘rinishida. Yuristga so‘rov yuborsangiz, xabaringizni o‘sha yurist ko‘radi. «Ish xonasi»dagi yozishmani faqat siz va o‘sha yurist ko‘rasiz; e-pochtaga xabar matni yuborilmaydi, yopilgan ishlarda yozishma 90 kundan keyin o‘chiriladi. Arizani E-IMZO bilan imzolasangiz, imzo (PKCS#7), sertifikatdagi ism, tashkilot va lavozim, STIR/JShShIR ning faqat oxirgi 4 raqami bazada saqlanadi; imzolanadigan matnda ariza mazmuni emas, faqat uning SHA-256 izi bo‘ladi. Tekshirish kodini bilgan kishi imzochi ismi va vaqtini ko‘radi, ariza matnini emas. Ish ma’lumotlari o‘chirilganda imzolar ham o‘chiriladi. «Reja va arizamni yuborish»ni belgilasangiz, ariza maydonlari, sana va dalillar ro‘yxati bazada saqlanadi va faqat siz hamda o‘sha yurist ko‘radi; siz ularni istalgan vaqtda qaytarib olasiz, so‘rov rad etilsa yoki bekor qilinsa darhol, yopilgan ishlarda 90 kundan keyin o‘chiriladi. Kompaniya hisobida shartnomalar, muddatlar, xatlar va rekvizitlar bazada saqlanadi va faqat shu kompaniya jamoasiga ko‘rinadi; ularni istalgan vaqtda Excel’ga yuklab olish yoki o‘chirish mumkin, hisob o‘chirilsa — kompaniya yozuvlari ham o‘chadi. Bajarilgan ish uchun yuristga baho qo‘ysangiz, baho, izoh va qisqartirilgan ismingiz (masalan, «Aziza K.») yurist profilida hammaga ko‘rinadi; izohga telefon va manzil yozmang. Yurist hisob yuborsa, hisob (xizmatlar, summa, holat) va yuristning o‘zi kiritgan to‘lov rekvizitlari bazada saqlanadi va faqat siz hamda o‘sha yurist ko‘radi; pul HuquqYo‘l orqali o‘tmaydi, karta ma’lumotingiz saytga kelmaydi. Hujjatni yurist ko‘rib chiqsa, uning xulosasi ish ma’lumoti sifatida saqlanadi va yopilgan ishlarda 90 kundan keyin o‘chiriladi.", "При регистрации в базе хранятся эл. почта, имя, телефон (необязательно) и роль; пароль — только в виде хеша. Если вы отправите запрос юристу, ваше сообщение увидит этот юрист. Переписку в «Комнате дела» видите только вы и этот юрист; текст сообщений по почте не отправляется, в закрытых делах переписка удаляется через 90 дней. Если вы подписываете заявление через E-IMZO, в базе хранятся подпись (PKCS#7), имя, организация и должность из сертификата и только последние 4 цифры ИНН/ПИНФЛ; подписывается не текст заявления, а его отпечаток SHA-256. Тот, кто знает код проверки, видит имя подписанта и время, но не текст. При удалении данных дела подписи тоже удаляются. Если отметить «отправить план и заявление», поля заявления, дата и список доказательств хранятся в базе и видны только вам и этому юристу; их можно отозвать в любой момент, при отклонении или отмене запроса они удаляются сразу, по закрытым делам — через 90 дней. В аккаунте компании договоры, сроки, письма и реквизиты хранятся в базе и видны только команде этой компании; их можно в любой момент выгрузить в Excel или удалить, при удалении аккаунта записи компании тоже удаляются. Если вы оцените юриста за выполненное дело, оценка, комментарий и сокращённое имя (например, «Азиза К.») будут видны всем в профиле юриста; не пишите в комментарии телефон и адрес. Если юрист выставит счёт, счёт (услуги, сумма, статус) и реквизиты, которые юрист указал сам, хранятся в базе и видны только вам и этому юристу; деньги не проходят через HuquqYo‘l, данные карты на сайт не попадают. Если юрист проверит ваш документ, его заключение хранится как данные дела и по закрытым делам удаляется через 90 дней."],
   h8: ["To‘lov", "Оплата"],
-  p8: ["To‘lov Payme yoki Click sahifasida amalga oshiriladi; karta ma’lumotlari bizga kelmaydi. Biz buyurtma raqami, summa, sana va holatni saqlaymiz; hisob o‘chirilsa, bu yozuvlar shaxssiz qoladi. Yurist va jamoa kabinetidagi ma’lumotlar bazada saqlanadi va faqat egasi (jamoada — a’zolar) ko‘radi. Xavfsizlik uchun kirishlar (IP, brauzer) va muhim amallar jurnali yuritiladi.", "Оплата проходит на странице Payme или Click; данные карты к нам не попадают. Мы храним номер заказа, сумму, дату и статус; при удалении аккаунта записи обезличиваются. Данные кабинета юриста и команды хранятся в базе и видны только владельцу (в команде — участникам). Для безопасности ведётся журнал входов (IP, браузер) и важных действий."],
+  p8: ["To‘lov Payme yoki Click sahifasida amalga oshiriladi; karta ma’lumotlari bizga kelmaydi. Biz buyurtma raqami, summa, sana va holatni saqlaymiz; hisob o‘chirilsa, bu yozuvlar shaxssiz qoladi. Yurist va jamoa kabinetidagi ma’lumotlar bazada saqlanadi va faqat egasi (jamoada — a’zolar) ko‘radi. Xavfsizlik uchun kirishlar (IP, brauzer) va muhim amallar jurnali yuritiladi. Yangi qurilmadan kirilganda ogohlantirish yuborish uchun oxirgi 10 ta qurilmaning izi (brauzer va operatsion tizim turidan olingan xesh, IP’siz) saqlanadi.", "Оплата проходит на странице Payme или Click; данные карты к нам не попадают. Мы храним номер заказа, сумму, дату и статус; при удалении аккаунта записи обезличиваются. Данные кабинета юриста и команды хранятся в базе и видны только владельцу (в команде — участникам). Для безопасности ведётся журнал входов (IP, браузер) и важных действий. Чтобы предупреждать о входе с нового устройства, хранится след последних 10 устройств (хеш от типа браузера и ОС, без IP)."],
   h7: ["Telegram bot", "Telegram-бот"],
   p7: ["Bot suhbat holatini faqat xotirada, 1 soatgacha saqlaydi; /delete buyrug‘i uni darhol o‘chiradi. Xabarlar matni logga yozilmaydi.", "Бот хранит состояние диалога только в памяти, до 1 часа; команда /delete сразу его удаляет. Текст сообщений не пишется в журнал."],
   botSoon: ["Bot havolasi tez orada shu yerda bo‘ladi.", "Ссылка на бота скоро появится здесь."],

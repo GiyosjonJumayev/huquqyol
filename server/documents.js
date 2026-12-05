@@ -1,4 +1,4 @@
-import { Document, Packer, Paragraph, TextRun, AlignmentType, Footer, PageNumber, BorderStyle } from "docx";
+import { Document, Packer, Paragraph, TextRun, AlignmentType, Footer, PageNumber, BorderStyle, Table, TableRow, TableCell, WidthType } from "docx";
 import PDFDocument from "pdfkit";
 import { createRequire } from "node:module";
 import { dirname, join } from "node:path";
@@ -130,6 +130,28 @@ export function customModel({ title = "", text, letterhead = [], to = [], sign =
 
 const partText = ps => ps.map(p => p.v ?? `[${p.ph}]`).join("");
 
+// PDF jadval: ustunlar kengligi ulushda, qator balandligi eng uzun katak bo‘yicha, sahifa tugasa — yangi sahifada sarlavha takrorlanadi
+function pdfTable(doc, b, x0, W){
+  const fs = 10, pad = 4, xs = [], ws = b.widths.map(w => w * W);
+  ws.reduce((x, w) => (xs.push(x), x + w), x0);
+  const bottom = () => doc.page.height - doc.page.margins.bottom;
+  const height = (cells, font) => Math.max(...cells.map((c, i) => doc.font(font).fontSize(fs).heightOfString(String(c), { width: ws[i] - pad * 2 }))) + pad * 2;
+  const row = (cells, font) => {
+    let h = height(cells, font);
+    if (doc.y + h > bottom()){ doc.addPage(); if (font === "R"){ row(b.head, "B"); h = height(cells, font); } }
+    const y = doc.y;
+    cells.forEach((c, i) => {
+      doc.rect(xs[i], y, ws[i], h).lineWidth(0.6).stroke();
+      doc.font(font).fontSize(fs).text(String(c), xs[i] + pad, y + pad, { width: ws[i] - pad * 2, align: b.align[i] || "left" });
+    });
+    doc.y = y + h; doc.x = x0;
+  };
+  doc.moveDown(0.3);
+  row(b.head, "B");
+  for (const r of b.rows) row(r, "R");
+  doc.fontSize(11.5);
+}
+
 // ---------- DOCX ----------
 export async function toDocx(model){
   const font = "Times New Roman", size = 28;
@@ -148,6 +170,26 @@ export async function toDocx(model){
     else if (b.t === "sign"){
       children.push(new Paragraph({ children:[run(b.left)], spacing:{ before:480, after:40 } }));
       children.push(new Paragraph({ children: runs(b.right), alignment: AlignmentType.RIGHT }));
+    }
+    // Hisob-kitob hujjatlari (server/feeDocs.js): kalit-qiymat, jadval, jami, ikki tomon imzosi
+    else if (b.t === "kv") children.push(new Paragraph({ children:[run(b.text, { b:true }), run(b.value)], spacing:{ after:40 } }));
+    else if (b.t === "table"){
+      const AL = { left: AlignmentType.LEFT, right: AlignmentType.RIGHT, center: AlignmentType.CENTER };
+      const line = { style: BorderStyle.SINGLE, size: 4, color: "000000" }, borders = { top: line, bottom: line, left: line, right: line };
+      const cell = (text, i, bold) => new TableCell({ borders, width:{ size: Math.round(b.widths[i] * 100), type: WidthType.PERCENTAGE }, margins:{ top: 40, bottom: 40, left: 80, right: 80 },
+        children:[new Paragraph({ alignment: AL[b.align[i]] || AlignmentType.LEFT, children:[new TextRun({ text: String(text), font, size: 22, bold })] })] });
+      children.push(new Paragraph({ children: [], spacing:{ after: 60 } }));
+      children.push(new Table({ width:{ size: 100, type: WidthType.PERCENTAGE }, rows:[
+        new TableRow({ tableHeader: true, children: b.head.map((h, i) => cell(h, i, true)) }),
+        ...b.rows.map(r => new TableRow({ cantSplit: true, children: r.map((c, i) => cell(c, i, false)) }))] }));
+    }
+    else if (b.t === "totals") b.rows.forEach(([k, v], i) => children.push(new Paragraph({ children:[run(`${k}: `, { b: true }), run(v, { b: true })], alignment: AlignmentType.RIGHT, spacing:{ before: i ? 20 : 160, after: 20 } })));
+    else if (b.t === "sign2"){
+      const none = { style: BorderStyle.NONE, size: 0, color: "FFFFFF" }, borders = { top: none, bottom: none, left: none, right: none };
+      children.push(new Paragraph({ children: [], spacing:{ after: 360 } }));
+      children.push(new Table({ width:{ size: 100, type: WidthType.PERCENTAGE }, borders:{ top: none, bottom: none, left: none, right: none, insideHorizontal: none, insideVertical: none },
+        rows:[new TableRow({ children: b.cols.map(col => new TableCell({ borders, width:{ size: Math.round(100 / b.cols.length), type: WidthType.PERCENTAGE },
+          children: col.map((l, i) => new Paragraph({ children:[run(l, { b: i === 0 })], spacing:{ after: i === col.length - 1 ? 0 : 120 } })) })) })] }));
     }
   }
   const doc = new Document({
@@ -184,6 +226,15 @@ export function toPdf(model){
         doc.moveDown(2); const y = doc.y;
         doc.font("R").text(b.left, 85, y, { width: W / 2 });
         doc.text(partText(b.right), 85 + W / 2, y, { width: W / 2, align:"right" });
+      }
+      else if (b.t === "kv") doc.font("B").text(b.text, 85, undefined, { width: W, continued: true }).font("R").text(b.value);
+      else if (b.t === "table") pdfTable(doc, b, 85, W);
+      else if (b.t === "totals"){ doc.moveDown(0.4); b.rows.forEach(([k, v]) => doc.font("B").text(`${k}: ${v}`, 85, undefined, { width: W, align:"right" })); doc.moveDown(0.4); }
+      else if (b.t === "sign2"){
+        doc.moveDown(2);
+        if (doc.y > doc.page.height - 140) doc.addPage();
+        const y = doc.y, cw = W / b.cols.length;
+        b.cols.forEach((col, c) => { doc.y = y; col.forEach((l, i) => doc.font(i === 0 ? "B" : "R").text(l, 85 + c * cw, undefined, { width: cw - 10, paragraphGap: 6 })); });
       }
     }
     // Bir sahifadan ko‘p bo‘lsa — pastda sahifa raqami
