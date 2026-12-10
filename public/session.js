@@ -10,6 +10,15 @@ document.addEventListener("click", async e => {
   location.assign(b.dataset.next || "/");
 });
 
+// Ctrl+K / ⌘K yoki «/» (matn maydonida bo‘lmasa) va navbardagi 🔍 — qidiruv oynasi (public/search.js, birinchi ochilganda yuklanadi)
+const openSearch = from => import("/search.js").then(m => m.openSearch(from)).catch(() => location.assign("/"));
+document.addEventListener("keydown", e => {
+  const typing = e.target.closest?.("input, textarea, select, [contenteditable=true]");
+  if ((e.ctrlKey || e.metaKey) && !e.altKey && e.key.toLowerCase() === "k"){ e.preventDefault(); openSearch(document.activeElement); }
+  else if (e.key === "/" && !typing && !e.ctrlKey && !e.metaKey && !e.altKey && !document.querySelector("dialog[open]")){ e.preventDefault(); openSearch(document.activeElement); }
+});
+document.addEventListener("click", e => { const b = e.target.closest("[data-search]"); if (b){ e.preventDefault(); openSearch(b); } });
+
 // Navbar sig‘ishi: bo‘limlar, til va hisob bir qatorga sig‘masa — hammasi ☰ menyuga yig‘iladi (.navbar.compact).
 // Kenglik, til, shrift darajasi va ism uzunligidan qat’i nazar hech narsa ustma-ust tushmaydi.
 // JavaScript’siz holat uchun CSS dagi zaxira qoida: kirgan foydalanuvchida 1280px gacha ☰.

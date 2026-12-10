@@ -70,6 +70,7 @@ const NI = {
   user: '<circle cx="12" cy="8.5" r="3.5"/><path d="M5 19.5c.8-3.6 3.6-5.5 7-5.5s6.2 1.9 7 5.5"/>',
   profile: '<rect x="4" y="3.5" width="16" height="17" rx="2.5"/><circle cx="12" cy="10" r="2.6"/><path d="M8 16.5c.6-1.7 2.1-2.6 4-2.6s3.4.9 4 2.6"/>',
   shield: '<path d="M12 3.5 5 6v5.5c0 4.2 3 7.6 7 9 4-1.4 7-4.8 7-9V6z"/><path d="m9 12 2 2 4-4"/>',
+  search: '<circle cx="11" cy="11" r="6.5"/><path d="m16 16 4.5 4.5"/>',
   logout: '<path d="M15 4h3a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-3"/><path d="M10 17l-5-5 5-5"/><path d="M5 12h11"/>'
 };
 const ni = (k, cls = "") => `<svg class="ni ${cls}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">${NI[k]}</svg>`;
@@ -125,6 +126,7 @@ export function siteNav({ lang = "uz", t, mode = "page", path = "/", user = null
     ${brand}
     <nav class="navlinks" aria-label="${esc(t("navLabel"))}">${linksHTML}</nav>
     <div class="navright">
+      <button class="btn ghost srchbtn" type="button" data-search aria-haspopup="dialog" aria-keyshortcuts="Control+K Meta+K" title="${esc(t("srTitle"))} (Ctrl+K)">${ni("search")}<span class="sr">${esc(t("srTitle"))}</span><kbd aria-hidden="true">Ctrl K</kbd></button>
       ${a11yBtn}
       <details class="navdd langdd"><summary title="${esc(t("langGroup"))}">${FLAG}<span>${LANG_LABEL[lang][0]}</span>${ni("chev", "chev")}<span class="sr"> — ${esc(t("langGroup"))}</span></summary><div class="ddpanel">${langGroup}</div></details>
       <div class="acct" data-acct>${acctHTML(user, t, { nav, path })}</div>

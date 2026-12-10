@@ -17,6 +17,7 @@ import { accessMiddleware, HOME, navFor, roleOf } from "./access.js";
 import { approvedLawyers, recordView, applyToDb, requestConsultation, actConsultation, consultationsFor, adminAct, adminStats, photoQueue, platformStats, caseFor } from "./market.js";
 import { casePage, verifyPage } from "./casePage.js";
 import { guideStep } from "./guide.js";
+import { search } from "./search.js";
 import { actInvoice, invoicesOf, invoiceFor, invoiceDoc } from "./invoices.js";
 import { audit } from "./billing.js";
 import { regionOfForm, REGIONS } from "./regions.js";
@@ -214,6 +215,9 @@ app.post("/api/lawyers/apply", rateLimit({ max: 5, name:"apply" }), wrap(async (
 
 // ---------- Hisoblar (PostgreSQL) ----------
 // Navbar uchun: kim kirgan (bosh sahifa keshlanadi — hisob holati shu orqali olinadi)
+// Ctrl+K qidiruv: ochiq ma’lumot + kirgan foydalanuvchining o‘z ishlari. POST — so‘z URL’da emas, shuning uchun proksi (Caddy / nginx) logiga tushmaydi
+app.post("/api/search", rateLimit({ max: 120, name:"search" }), wrap(async (req, res) =>
+  res.set("Cache-Control", "private, no-store").json(await search({ q: typeof req.body?.q === "string" ? req.body.q : "", lang: req.lang, user: req.user }))));
 app.get("/api/me", (req, res) => res.set("Cache-Control", "private, no-store").json({ user: req.user ? { name: req.user.name, role: req.user.role } : null, nav: navFor(roleOf(req.user)) }));
 const needDb = (req, res, next) => dbEnabled() ? next() : res.status(503).json({ error: msg(req.lang, "dbOff") });
 const authLimit = rateLimit({ max: Number(process.env.AUTH_RATE || 10), name:"auth" });
@@ -308,8 +312,8 @@ app.use("/api", (req, res) => res.status(404).json({ error: msg(req.lang, "notFo
 // Fayl nomiga kontent xeshi (?v=...) qo‘shiladi: brauzer faylni bir yil keshlaydi, yangi versiyada URL o‘zgaradi.
 const PUBLIC = join(here, "..", "public");
 const hashOf = f => createHash("sha256").update(readFileSync(join(PUBLIC, f))).digest("hex").slice(0, 10);
-const ASSETS = ["app.css", "boot.js", "app.js", "shared.js", "translit.js", "i18n.js", "a11y.js", "session.js", "courts.js", "kabinet.js", "practice.js", "cropper.js", "account.js", "manifest.webmanifest", "icons/icon.svg", "icons/icon-192.png"];
-const MODULES = ["app.js", "shared.js", "translit.js", "i18n.js", "a11y.js", "session.js", "courts.js", "kabinet.js", "practice.js", "cropper.js", "account.js"];
+const ASSETS = ["app.css", "boot.js", "app.js", "shared.js", "translit.js", "i18n.js", "a11y.js", "session.js", "search.js", "courts.js", "kabinet.js", "practice.js", "cropper.js", "account.js", "manifest.webmanifest", "icons/icon.svg", "icons/icon-192.png"];
+const MODULES = ["app.js", "shared.js", "translit.js", "i18n.js", "a11y.js", "session.js", "search.js", "courts.js", "kabinet.js", "practice.js", "cropper.js", "account.js"];
 const VER = Object.fromEntries(ASSETS.map(f => [f, hashOf(f)]));
 // Service worker keshi har yangi relizda avtomatik almashadi: versiya — barcha resurslar xeshidan
 const BUILD = createHash("sha256").update(Object.values(VER).join("") + hashOf("index.html")).digest("hex").slice(0, 12);

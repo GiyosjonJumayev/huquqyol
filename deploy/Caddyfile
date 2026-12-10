@@ -14,12 +14,13 @@
 		format filter {
 			wrap json
 			fields {
-				# Maxfiylik: IP qisqartiriladi; cookie, kalit va bir martalik havola tokenlari logga yozilmaydi
+				# Maxfiylik: IP qisqartiriladi; cookie, kalit va bir martalik havola tokenlari va qidiruv so‘zi logga yozilmaydi
 				request>remote_ip ip_mask 24 48
 				request>client_ip ip_mask 24 48
 				request>headers delete
 				request>uri query {
 					delete t
+					delete q
 				}
 			}
 		}

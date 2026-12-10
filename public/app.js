@@ -1049,24 +1049,29 @@ function guideShow(d){
     opts.append(...d.question.options.map(o => { const b = document.createElement("button"); b.type = "button"; b.className = "btn ghost sm"; b.textContent = o.text; b.dataset.v = o.v; return b; }));
     opts.hidden = false;
   }
-  const inp = $("#guideIn"); inp.value = "";
+  const inp = $("#guideIn");                                      // matn tozalanmaydi: kutish paytida yozilgani yo‘qolmasin
   inp.inputMode = ["money", "int"].includes(d.question.type) ? "numeric" : d.question.type === "phone" ? "tel" : "text";
   (d.question.options ? opts.querySelector("button") : inp)?.focus();
 }
 async function guideStep(answer){
   if (G.busy) return; G.busy = true;
+  $("#guideForm").setAttribute("aria-busy", "true");
   try {
     let d = await getJSON("/api/guide", { ...docRequest(), skip: G.skip, answer });
     G.skip = d.skip;
     if (d.retry) guideBubble("bot", d.retry.message, "err");
     if (d.set){ guideApply(d.set); d = await getJSON("/api/guide", { ...docRequest(), skip: G.skip }); G.skip = d.skip; }   // tuman → sud kabi bog‘liq joylar brauzerda yangilangach
     guideShow(d);
-  } catch (e){ guideBubble("bot", e.message, "err"); }
-  finally { G.busy = false; }
+  } catch (e){
+    guideBubble("bot", e.message, "err");
+    if (answer?.text && !G.q?.options && !$("#guideIn").value) $("#guideIn").value = answer.text;      // tarmoq xatosi: javobni qayta yozish shart emas
+  }
+  finally { G.busy = false; $("#guideForm").removeAttribute("aria-busy"); }
 }
 function guideAnswer(text, shown = text, skip = false){
   if (!G.q || G.busy) return;
   guideBubble("me", skip ? t("guideSkipped") : shown);
+  $("#guideIn").value = "";
   guideStep({ k: G.q.k, text, skip });
 }
 $("#guideBtn").addEventListener("click", () => {

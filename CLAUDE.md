@@ -23,8 +23,8 @@ text come from code + verified templates. The app must work fully with no API ke
 npm ci
 cp .env.example .env     # Windows: copy .env.example .env ; set NODE_ENV=development, TRUST_PROXY= (empty)
 npm run dev              # http://localhost:3000 (auto-restart)
-npm test                 # node:test, must stay green (207 tests; 32 DB tests skip without TEST_DATABASE_URL). With a DB run files sequentially: node --test --test-concurrency=1 test/*.test.js
-npm run test:e2e         # 16 browser tests incl. axe and navbar overlap per role; npm i --no-save playwright && npx playwright install chromium (or CHROME_PATH=…)
+npm test                 # node:test, must stay green (210 tests; 33 DB tests skip without TEST_DATABASE_URL). With a DB run files sequentially: node --test --test-concurrency=1 test/*.test.js
+npm run test:e2e         # 17 browser tests incl. axe and navbar overlap per role; npm i --no-save playwright && npx playwright install chromium (or CHROME_PATH=…)
 npm run bot              # Telegram bot (long polling); needs TELEGRAM_BOT_TOKEN in .env
 npm run kb               # rebuild server/kb/*.json from scripts/*.py (Windows: python scripts/build-kb.py server/kb)
 ```
@@ -108,6 +108,9 @@ become admin), `AI_PROVIDER` (anthropic|gemini; default = whichever key is set, 
 - Case history + voice (v4.11, `public/app.js`): `huquqyol:v2` = current case (has `caseId`; account.js reads it), `huquqyol:cases` = last 10 snapshots
   (`hist`, `renderHistory`, «Mening ishlarim» on the home page), browser only. Voice: `bindMic(btn, box)` (Web Speech API, one-time consent dialog
   `huquqyol:voiceok`, 2-minute limit) on `#micBtn` and `#guideMic`.
+- Ctrl+K search (v4.12): `server/search.js`, `POST /api/search` {q} → items {kind scenario|norm|page|case|record, title, sub, href, ext}. POST on purpose: the
+  query must not reach proxy logs. Pages come from `SITE` filtered by `PAGES` roles — add new user-facing pages there. Cases: only the two parties; records: own org.
+  UI `public/search.js` (lazy-loaded by `public/session.js`, `data-search` button in `siteNav`).
 - Courts by district: `server/kb/courts.json` (+ `public/courts.js`, `GET /api/courts`).
 - Statistics: `server/stats.js` (counts only; per-day: active users, domains, scenarios, region from the form's district via `server/regions.js`, photo reads, cases sent to lawyers) → `report({ period })` for 7/30/90/365 days vs the previous period. Page `server/statsPage.js` (`/statistika?davr=`), `GET /api/stats?davr=`, `GET /api/stats.csv`. Never store text, IP, or addresses.
 - Case handoff: citizen sends plan + application data to a chosen lawyer (`POST /api/consultations` with `shareCase:true, case:{…}` built in `public/account.js` from localStorage). Stored in `consultations.case_data` (validated per field), visible only to the two parties at `/hisob/ish/:id` (`server/casePage.js`, DOCX/PDF at `/hisob/ish/:id/:fmt`). Withdraw: `/api/consultations/:id/withdraw`; wiped on decline/cancel and 90 days after closing (`server/jobs.js`).

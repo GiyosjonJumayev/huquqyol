@@ -649,3 +649,27 @@ test("Yurist hisobi: rekvizitsiz — yo‘q; faqat kelishilgan ishda; «To‘lad
   assert.equal((await db.one("select count(*)::int n from audit_log where action like 'invoice.%' and target like 'invoice:%'")).n >= 8, true);
   assert.doesNotMatch(await (await cit.get("/hisob")).text(), /to‘lanmagan hisob/);
 });
+
+test("Ctrl+K qidiruv: faqat o‘zi ishtirok etgan ishlar va o‘z tashkiloti yozuvlari; mehmonga shaxsiy hech narsa yo‘q", opts, async () => {
+  const lw = client(); await reg(lw, { name: "Qidiruv Yurist", email: "sr.y@test.uz", role: "lawyer" });
+  const lid = Number((await db.one("select id from lawyer_profiles where name = 'Qidiruv Yurist'")).id);
+  const cit = client(); await reg(cit, { name: "Qidiruv Fuqaro", email: "sr.f@test.uz" });
+  const cid = Number((await db.one("select id from users where email = 'sr.f@test.uz'")).id);
+  const con = Number((await db.one("insert into consultations(lawyer_id, citizen_id, message, status, scenario) values ($1, $2, 'x', 'requested', 'aliment') returning id", [lid, cid])).id);
+  const find = async (c, q) => (await c.json("/api/search", { q })).items;
+  assert.equal((await cit.get("/api/search?q=aliment")).status, 404);                          // so‘z URL’da yuborilmaydi (proksi logi)
+  assert.ok((await find(cit, "Qidiruv Yurist")).some(i => i.kind === "case" && i.href === `/hisob/ish/${con}`));
+  assert.ok((await find(lw, "aliment")).some(i => i.kind === "case" && i.href === `/hisob/ish/${con}`));
+  assert.ok((await find(lw, String(con))).some(i => i.href === `/hisob/ish/${con}`));
+  const other = client(); await reg(other, { name: "Begona Qidiruv", email: "sr.b@test.uz" });
+  assert.ok(!(await find(other, "Qidiruv")).some(i => i.kind === "case"));
+  assert.ok(!(await find(client(), "Qidiruv")).some(i => i.kind === "case"));
+  // Tashkilot yozuvlari — faqat o‘z tashkiloti
+  const own = client(); await reg(own, { name: "Qidiruv Firma", email: "sr.o@test.uz", role: "org", orgName: "«Qidiruv» MChJ" });
+  assert.equal((await own.json("/api/company/records", { kind: "contract", title: "Ijara shartnomasi Chilonzor", party: "«Sky» MChJ", number: "IJ-7" })).status, 201);
+  const recs = (await find(own, "IJ-7")).filter(i => i.kind === "record");
+  assert.equal(recs.length, 1); assert.match(recs[0].href, /^\/kompaniya\?b=shartnomalar&holat=all&q=/);
+  const out = client(); await reg(out, { name: "Begona Firma2", email: "sr.o2@test.uz", role: "org", orgName: "«Boshqa» MChJ" });
+  assert.ok(!(await find(out, "IJ-7")).some(i => i.kind === "record"));
+  assert.ok(!(await find(own, "%")).some(i => i.kind === "record"));                          // LIKE belgilari ekranlanadi
+});

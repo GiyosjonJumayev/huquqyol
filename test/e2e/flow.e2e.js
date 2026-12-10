@@ -602,11 +602,20 @@ test("Mening ishlarim va savol-javob: ishlar tarixda, eskisini ochish, o‘chiri
   await p.waitForSelector("#guideLog li");
   assert.match(await p.textContent("#guideLog li:last-child"), /F\.I\.Sh\./);
   await p.fill("#guideIn", "Karimov Aziz Botirovich"); await p.press("#guideIn", "Enter");
-  await p.waitForFunction(() => document.querySelector("#f_fio").value === "Karimov Aziz Botirovich");
-  await p.fill("#guideIn", "Toshkent sh., Chilonzor t."); await p.press("#guideIn", "Enter");
-  await p.waitForFunction(() => /Telefon/.test(document.querySelector("#guideLog li:last-child")?.textContent || ""));
+  await p.fill("#guideIn", "Toshkent sh., Chilonzor t.");                       // keyingi savolni kutmay yozilgan matn yo‘qolmaydi
+  await p.waitForFunction(() => /manzil/i.test(document.querySelector("#guideLog li:last-child")?.textContent || "") && !document.querySelector("#guideForm[aria-busy]"));
+  assert.equal(await p.inputValue("#f_fio"), "Karimov Aziz Botirovich");
+  assert.equal(await p.inputValue("#guideIn"), "Toshkent sh., Chilonzor t.");
+  await p.press("#guideIn", "Enter");
+  await p.waitForFunction(() => /Telefon/.test(document.querySelector("#guideLog li:last-child")?.textContent || "") && !document.querySelector("#guideForm[aria-busy]"));
   await p.fill("#guideIn", "salom"); await p.press("#guideIn", "Enter");
   await p.waitForSelector("#guideLog li.err");
+  // Tarmoq uzilsa: javob maydonga qaytadi
+  await p.waitForSelector("#guideForm:not([aria-busy])");
+  await p.route(base + "api/guide", x => x.abort());
+  await p.fill("#guideIn", "+998 90 123 45 67"); await p.press("#guideIn", "Enter");
+  await p.waitForFunction(() => document.querySelector("#guideIn").value === "+998 90 123 45 67");
+  await p.unroute(base + "api/guide"); p.errors.length = 0;                     // uzilgan so‘rov konsolga yozgan xato kutilgan
   assert.deepEqual(await audit(p), []);
   // O‘chirish: tasdiq oynasi, ro‘yxatda bitta qoladi
   await p.goto(base);
@@ -614,6 +623,35 @@ test("Mening ishlarim va savol-javob: ishlar tarixda, eskisini ochish, o‘chiri
   await p.locator("#histList li").filter({ hasText: /Ish haqi/ }).locator("[data-hdel]").click();
   await p.click("#dlgOk");
   await p.waitForFunction(() => document.querySelectorAll("#histList li").length === 1);
+  assert.deepEqual(p.errors, []);
+  await p.context().close();
+});
+
+test("Ctrl+K qidiruv: istalgan sahifadan ochiladi, ↓ va Enter bilan holat rejasi ochiladi, Esc fokusni qaytaradi, axe", { skip }, async () => {
+  const p = await page();
+  await p.goto(base + "yuristlar");
+  await p.click(".nav [data-search]");
+  await p.waitForSelector("#cmdk[open] #cmdkIn");
+  await p.keyboard.press("Escape");
+  assert.equal(await p.evaluate(() => document.activeElement?.matches("[data-search]")), true);   // fokus tugmaga qaytdi
+  await p.keyboard.press("Control+K");
+  await p.waitForSelector("#cmdkList [role=option][aria-selected=true]");
+  await p.fill("#cmdkIn", "aliment");
+  await p.waitForFunction(() => /Aliment/.test(document.querySelector("#cmdk-o0")?.textContent || ""));
+  assert.equal(await p.getAttribute("#cmdkIn", "aria-activedescendant"), "cmdk-o0");
+  assert.deepEqual(await audit(p), []);
+  await p.keyboard.press("ArrowDown"); await p.keyboard.press("ArrowUp");
+  await Promise.all([p.waitForURL(/#reja$/), p.keyboard.press("Enter")]);
+  await p.waitForSelector("#v2:not([hidden])");
+  assert.match(await p.textContent("#v2"), /Aliment/);
+  // Tez yozib darhol Enter: eski (bo‘sh so‘rov) ro‘yxatidagi band emas, yangi so‘rov natijasi ochiladi
+  await p.goto(base + "yuristlar");
+  await p.keyboard.press("Control+K");
+  await p.waitForSelector("#cmdkList [role=option][aria-selected=true]");
+  await p.fill("#cmdkIn", "maosh bermayapti");
+  await Promise.all([p.waitForURL(/#reja$/), p.keyboard.press("Enter")]);
+  await p.waitForSelector("#v2:not([hidden])");
+  assert.match(await p.textContent("#v2"), /Ish haqi/);
   assert.deepEqual(p.errors, []);
   await p.context().close();
 });

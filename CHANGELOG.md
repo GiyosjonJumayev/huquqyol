@@ -1,5 +1,13 @@
 # O‘zgarishlar tarixi
 
+## 4.12.0 — 2026-12-10 · Ctrl+K qidiruv
+- **Istalgan sahifadan bitta oyna** (Ctrl+K / ⌘K, «/» yoki navbardagi 🔍): holatlar (reja va ariza), qonun moddalari («333-modda», «ст. 333» — lex.uz),
+  sahifalar (faqat shu rolga ochiqlari), kirgan foydalanuvchiga — o‘z ishlari, kompaniyaga — o‘z yozuvlari. Begona ish va yozuvlar chiqmaydi.
+- Klaviatura: ↑ ↓, Enter, Esc; fokus qaytadi; ekran o‘quvchi uchun combobox/listbox. Uz / кирилл / ru, telefon va qorong‘i rejim.
+- **Maxfiylik:** qidiruv so‘zi so‘rov tanasida (POST) ketadi, proksi logiga tushmaydi; Caddy logidan `q` parametri ham o‘chiriladi.
+- Tuzatildi («Savol-javob», v4.10): server javobini kutayotganda yozilgan keyingi javob yo‘qolardi; tarmoq uzilsa, javob maydonga qaytadi;
+  suhbat ro‘yxatini klaviatura bilan aylantirish mumkin.
+
 ## 4.11.0 — 2026-12-05 · «Mening ishlarim» va ovozli kiritish
 - **Ishlar tarixi:** bosh sahifada «Mening ishlarim» — oxirgi 10 ta ish (holat, qarshi tomon, sana, to‘ldirilgan maydonlar soni), «Ochish» va «O‘chirish» (tasdiq bilan).
   Faqat shu brauzerda (`huquqyol:cases`), serverga yuborilmaydi. «Yangidan boshlash» endi eski ishni o‘chirmaydi — u tarixda qoladi.
