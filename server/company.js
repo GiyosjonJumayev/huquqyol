@@ -135,12 +135,13 @@ export async function listRecords(orgId, kind, { holat = "active", qidir = "", m
   if (holat === "active" || holat === "done") { p.push(holat); w.push(`status = $${p.length}`); }
   else w.push("status <> 'cancelled'");
   const s = clean(qidir, 100);
-  if (s){ p.push(`%${s.replace(/[\\%_]/g, c => "\\" + c)}%`); w.push(`(title ilike $${p.length} or party ilike $${p.length} or number ilike $${p.length} or party_inn ilike $${p.length})`); }
+  if (s){ p.push(`%${s.replace(/[\\%_]/g, c => "\\" + c)}%`); w.push(`(title ilike $${p.length} or party ilike $${p.length} or number ilike $${p.length} or party_inn ilike $${p.length}
+    or exists (select 1 from org_files f where f.record_id = org_records.id and f.text ilike $${p.length}))`); }   // arxiv matni ham
   if (muddat === "overdue" || muddat === "soon"){
     p.push(today); const d = `$${p.length}::date`;
     w.push(muddat === "overdue" ? `status = 'active' and due_date < ${d}` : `status = 'active' and due_date between ${d} and ${d} + remind_days`);
   }
-  const r = await q(`select ${SEL} from org_records where ${w.join(" and ")} order by (status = 'active') desc, due_date asc nulls last, id desc limit 500`, p);
+  const r = await q(`select ${SEL}, (select count(*)::int from org_files f where f.record_id = org_records.id) as files from org_records where ${w.join(" and ")} order by (status = 'active') desc, due_date asc nulls last, id desc limit 500`, p);
   return r.rows.map(num);
 }
 export const getRecord = async (orgId, id) => num(await one(`select ${SEL} from org_records where org_id = $1 and id = $2`, [orgId, Number.isSafeInteger(Number(id)) ? Number(id) : 0]));
@@ -214,6 +215,7 @@ export async function createRecord(req, res){
   const out = await tx(async run => {
     if ((await run("select count(*)::int as n from org_records where org_id = $1", [orgId])).rows[0].n >= 20000) throw err("tooMany", 409);
     const x = await insertRecord(run, orgId, req.user.id, r);
+    if (req.body?.file_id) await (await import("./archive.js")).attachPending(run, orgId, x.id, req.body.file_id);   // skanerdan to‘ldirilgan bo‘lsa — asl fayl arxivga
     await audit(run, { userId: req.user.id, action: "company.create", target: `record:${x.id}`, data: { kind: r.kind, org: orgId }, ip: req.ip });
     return x;
   });

@@ -1,5 +1,16 @@
 # O‘zgarishlar tarixi
 
+## 4.14.0 — 2026-12-12 · Shartnomalar arxivi va skanerdan o‘qish
+- **«📷 Skaner yoki PDF’dan to‘ldirish»** (Kompaniya → yangi yozuv): shartnoma rasmi yoki PDF tanlanadi — sarlavha, raqam, kontragent (o‘z tashkilotingiz emas),
+  STIR, summa va valyuta, tuzilgan sana va «… gacha amal qiladi» muddati formaga **taklif** sifatida tushadi (belgilanadi); foydalanuvchi tekshirib saqlaydi.
+  Topilmagan yoki OCR buzgan qiymat bo‘sh qoladi — hech narsa o‘ylab topilmaydi; huquqiy muddat hisoblanmaydi.
+- **Matn shu serverda o‘qiladi, AI ishlatilmaydi:** rasm — Tesseract OCR; matnli PDF — brauzerda pdf.js; skanerlangan PDF — birinchi 3 sahifa OCR.
+- **Arxiv:** asl fayl yozuvga biriktiriladi (tahrirda «📎 Fayl biriktirish», ro‘yxat, yuklab olish, o‘chirish; reestrda «📎 N ta fayl»).
+  Faqat shu tashkilot yuklab oladi (har doim fayl sifatida, `nosniff` va `sandbox`). PDF/JPG/PNG, 10 MB gacha, tashkilotga 300 MB.
+  Saqlanmagan formadagi fayl 1 kundan keyin, yozuv o‘chsa — uning fayllari ham o‘chadi.
+- **Arxiv matni qidiruvda:** reestr qidiruvi va Ctrl+K fayl ichidagi so‘zni ham topadi (faqat o‘z tashkiloti).
+- Maxfiylik sahifasi yangilandi (uz/ru).
+
 ## 4.13.0 — 2026-12-12 · Bildirishnomalar markazi va Telegram
 - **🔔 Navbarda bildirishnomalar** (kirgan foydalanuvchiga): o‘qilmaganlar soni, `/bildirishnomalar` sahifasi, «Hammasini o‘qildi».
   Ish xonasidagi xabar, kelishish, yurist xulosasi, hisob (yangi / to‘ladim / to‘landi / topilmadi), muddatlar va obuna — barchasi.

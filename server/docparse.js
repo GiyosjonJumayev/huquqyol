@@ -16,26 +16,27 @@ const MONTHS = {
 };
 
 // Sinov uchun «bugun»ni berish mumkin
-function validDate(y, m, d, today){
+function validDate(y, m, d, today, future = false){
   if (y < 100) y += 2000;
   const r = new Date(y, m - 1, d);
   if (r.getFullYear() !== y || r.getMonth() !== m - 1 || r.getDate() !== d) return null;
-  if (r > startOfDay(today) || r < new Date(1990, 0, 1)) return null;
+  if ((!future && r > startOfDay(today)) || (future && r > new Date(today.getFullYear() + 30, 0, 1)) || r < new Date(1990, 0, 1)) return null;
   return toISO(r);
 }
 
-export function findDates(text, today = new Date()){
+/** future: true — kelajakdagi sanalar ham (shartnoma amal qilish muddati, 30 yilgacha). */
+export function findDates(text, today = new Date(), { future = false } = {}){
   const out = [];
   const push = (iso, index) => { if (iso) out.push({ iso, index }); };
   let m;
   const num = /(?<!\d)(\d{1,2})\s?[./-]\s?(\d{1,2})\s?[./-]\s?(\d{4}|\d{2})(?!\d)/g;
-  while ((m = num.exec(text))) push(validDate(+m[3], +m[2], +m[1], today), m.index);
+  while ((m = num.exec(text))) push(validDate(+m[3], +m[2], +m[1], today, future), m.index);
   const iso = /(?<!\d)(\d{4})-(\d{2})-(\d{2})(?!\d)/g;
-  while ((m = iso.exec(text))) push(validDate(+m[1], +m[2], +m[3], today), m.index);
+  while ((m = iso.exec(text))) push(validDate(+m[1], +m[2], +m[3], today, future), m.index);
   const word = /(?<!\d)(\d{1,2})[\s-]*(?:[-‐]?\s*)([a-zа-яё‘]{3,9})\w*\.?\s+(\d{4})/giu;
   while ((m = word.exec(text))){
     const key = Object.keys(MONTHS).find(k => m[2].toLowerCase().replace(APOS, "‘").startsWith(k));
-    if (key) push(validDate(+m[3], MONTHS[key], +m[1], today), m.index);
+    if (key) push(validDate(+m[3], MONTHS[key], +m[1], today, future), m.index);
   }
   return out.sort((a, b) => a.index - b.index);
 }

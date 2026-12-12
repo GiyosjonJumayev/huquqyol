@@ -23,7 +23,7 @@ text come from code + verified templates. The app must work fully with no API ke
 npm ci
 cp .env.example .env     # Windows: copy .env.example .env ; set NODE_ENV=development, TRUST_PROXY= (empty)
 npm run dev              # http://localhost:3000 (auto-restart)
-npm test                 # node:test, must stay green (212 tests; 34 DB tests skip without TEST_DATABASE_URL). With a DB run files sequentially: node --test --test-concurrency=1 test/*.test.js
+npm test                 # node:test, must stay green (217 tests; 35 DB tests skip without TEST_DATABASE_URL). With a DB run files sequentially: node --test --test-concurrency=1 test/*.test.js
 npm run test:e2e         # 17 browser tests incl. axe and navbar overlap per role; npm i --no-save playwright && npx playwright install chromium (or CHROME_PATH=…)
 npm run bot              # Telegram bot (long polling); needs TELEGRAM_BOT_TOKEN in .env
 npm run kb               # rebuild server/kb/*.json from scripts/*.py (Windows: python scripts/build-kb.py server/kb)
@@ -116,6 +116,11 @@ become admin), `AI_PROVIDER` (anthropic|gemini; default = whichever key is set, 
   page `/bildirishnomalar` (`server/notifyPage.js`); `markSeen` in `bizPage` marks notifications whose link (sans #) equals the opened page. Telegram link:
   `POST /api/telegram/link` → one-time token kind `tg` (15 min) → `t.me/<bot>?start=<token>`; bot `/start <token>` → `linkChat`, `/stop` → `unlinkChat`.
   Navbar 🔔 (`data-bell`, count via `public/session.js`, hidden for guests). Tests: `useTestTelegram(box)`.
+- Contract archive (v4.14): `server/archive.js` (table `org_files`: bytea + OCR text; `POST /api/company/scan` mounted early with 16 MB JSON,
+  `GET /kompaniya/fayl/:id` always attachment + nosniff + sandbox, `POST /api/company/files/:id/delete`; `file_id` on record create attaches a pending file;
+  pending files deleted after 1 day). Field suggestions: `server/contractParse.js` (rules only, never AI; unsure values stay empty). UI `public/scan.js`
+  (lazy from account.js, `[data-scan]`, pdf.js base in `ctx.pdfjs`). Record search (`listRecords`, `/api/search`) also matches file text.
+  Tests that trigger OCR must call `ocr.shutdown()` in `after()`, or the test process never exits.
 - Courts by district: `server/kb/courts.json` (+ `public/courts.js`, `GET /api/courts`).
 - Statistics: `server/stats.js` (counts only; per-day: active users, domains, scenarios, region from the form's district via `server/regions.js`, photo reads, cases sent to lawyers) → `report({ period })` for 7/30/90/365 days vs the previous period. Page `server/statsPage.js` (`/statistika?davr=`), `GET /api/stats?davr=`, `GET /api/stats.csv`. Never store text, IP, or addresses.
 - Case handoff: citizen sends plan + application data to a chosen lawyer (`POST /api/consultations` with `shareCase:true, case:{…}` built in `public/account.js` from localStorage). Stored in `consultations.case_data` (validated per field), visible only to the two parties at `/hisob/ish/:id` (`server/casePage.js`, DOCX/PDF at `/hisob/ish/:id/:fmt`). Withdraw: `/api/consultations/:id/withdraw`; wiped on decline/cancel and 90 days after closing (`server/jobs.js`).

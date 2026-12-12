@@ -1981,3 +1981,13 @@ a.tag{text-decoration:none}
 .ntlist .nt.new{border-left:4px solid var(--accent)}
 .ntlist .nt a{text-decoration:none;color:var(--ink)}
 .ntlist .nt a:hover b,.ntlist .nt a:focus-visible b{text-decoration:underline}
+
+/* Shartnomalar arxivi (v4.14) */
+.scanrow,.filesbox{margin:0 0 14px;padding:12px 14px;border:1px dashed var(--line);border-radius:14px;background:var(--surface)}
+.scanrow[aria-busy="true"],.filesbox[aria-busy="true"]{opacity:.8}
+.scanout p{margin:6px 0 0}
+.scanout .ok{color:var(--ok)}
+.scanout .warn{color:var(--warn)}
+.field.autofill input,.field.autofill select{border-color:var(--saffron);box-shadow:0 0 0 2px color-mix(in srgb, var(--saffron) 30%, transparent)}
+.filelist{list-style:none;padding:0;margin:6px 0;display:grid;gap:6px}
+.filelist li{display:flex;flex-wrap:wrap;gap:4px 10px;align-items:center}

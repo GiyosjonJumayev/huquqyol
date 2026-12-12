@@ -144,7 +144,7 @@ export async function deleteAccount(req, res){
     // Moliyaviy yozuvlar buxgalteriya uchun shaxssiz qoladi (payments.user_id → null); qolgan hammasi o‘chadi
     if (req.user.org_role === "owner"){ await run("update users set org_id = null, org_role = null where org_id = $1 and id <> $2", [req.user.org_id, req.user.id]); await run("delete from org_cabinet where org_id = $1", [req.user.org_id]);
       // Kompaniya yozuvlari va rekvizitlar ham o‘chadi (maxfiylik siyosatidagi va’da); tashkilot qatori to‘lovlar tarixi uchun nomsiz qoladi
-      await run("delete from org_records where org_id = $1", [req.user.org_id]); await run("update organizations set req = '{}'::jsonb where id = $1", [req.user.org_id]); }
+      await run("delete from org_files where org_id = $1", [req.user.org_id]); await run("delete from org_records where org_id = $1", [req.user.org_id]); await run("update organizations set req = '{}'::jsonb where id = $1", [req.user.org_id]); }
     await run("delete from lawyer_profiles where user_id = $1", [req.user.id]);
     await run("delete from users where id = $1", [req.user.id]);
     await audit(run, { action: "account.deleted", target: `user:${req.user.id}` });

@@ -51,6 +51,7 @@ export const PAGES = [
   { path: "/kompaniya",        roles: ["org"] },
   { path: "/kompaniya/eksport/:kind", roles: ["org"] },                               // CSV (Excel)
   { path: "/kompaniya/kalendar", roles: ["org"] },
+  { path: "/kompaniya/fayl/:id", roles: ["org"] },                                     // arxiv fayli — faqat shu tashkilot (handler ichida), obunasiz ham
   { path: "/admin",            roles: ["admin", "moderator"] }                      // moderator — faqat ADMIN_SECTIONS.moderator
 ];
 
@@ -90,7 +91,7 @@ export const API = [
   { method: "GET",  path: "/api/cabinet",                roles: ["lawyer", "org"], need: "pro" },
   { method: "POST", path: "/api/cabinet",                roles: ["lawyer", "org"], need: "pro" },
   { method: "POST", path: "/api/lawyer/act/:fmt",       roles: ["lawyer", "org"], need: "pro" },   // dalolatnoma / to‘lov hisobi (saqlanmaydi)
-  ...["/api/company/records", "/api/company/records/:id", "/api/company/records/:id/:act", "/api/company/requisites", "/api/company/doc/:fmt", "/api/company/import"]
+  ...["/api/company/records", "/api/company/records/:id", "/api/company/records/:id/:act", "/api/company/requisites", "/api/company/doc/:fmt", "/api/company/import", "/api/company/scan", "/api/company/files/:id/delete"]
       .map(path => ({ method: "POST", path, roles: ["org"], need: "pro" })),                       // egasi / tashkilot — handler ichida
   { method: "POST", path: "/api/company/approvals/:id/:act", roles: ["org"], need: "pro" },          // kelishish: tasdiqlash / rad / bekor / eslatma (handler ichida)
   { method: "POST", path: "/api/admin/:kind/:id/:act",   roles: ["admin", "moderator"] }        // moderator — faqat ADMIN_ACTS.moderator

@@ -20,6 +20,7 @@ import { guideStep } from "./guide.js";
 import { search } from "./search.js";
 import { getNotifications, readNotifications, telegramLink, telegramUnlink, markSeen, listFor, telegramReady } from "./notify.js";
 import { notificationsPage } from "./notifyPage.js";
+import { scanFile, downloadFile, deleteFile, filesOf } from "./archive.js";
 import { actInvoice, invoicesOf, invoiceFor, invoiceDoc } from "./invoices.js";
 import { audit } from "./billing.js";
 import { regionOfForm, REGIONS } from "./regions.js";
@@ -114,6 +115,8 @@ app.post("/api/team/cabinet", apiLimit, rateLimit({ max: 120, name:"tcab" }), sa
 app.post("/api/lawyer/act/:fmt", apiLimit, rateLimit({ max: 30, name:"feedoc" }), sameOrigin, requireJson, express.json({ limit: "256kb", strict: true }), ...langUser, wrapEarly(feeDoc));
 // E-IMZO imzosi: PKCS#7 (base64) sertifikatlar zanjiri bilan 32 KB dan oshishi mumkin
 app.post("/api/esign/case/:id", apiLimit, rateLimit({ max: 20, name:"esign" }), sameOrigin, requireJson, express.json({ limit: "128kb", strict: true }), ...langUser, wrapEarly(signCase));
+// Arxiv: skaner yoki PDF (10 MB gacha, base64 bilan ~14 MB) — umumiy 32 KB chegaradan oldin, o‘z chegarasi bilan
+app.post("/api/company/scan", apiLimit, rateLimit({ max: 20, name:"cscan" }), sameOrigin, requireJson, express.json({ limit: "16mb", strict: true }), ...langUser, wrapEarly(scanFile));
 app.post("/api/company/import", apiLimit, rateLimit({ max: 20, name:"cimport" }), sameOrigin, requireJson, express.json({ limit: "1mb", strict: true }), ...langUser, wrapEarly(importRecords));
 app.use("/api", apiLimit, sameOrigin, requireJson, express.json({ limit: "32kb", strict: true }));
 app.use((req, res, next) => { req.lang = resolveLang(req); next(); });
@@ -266,6 +269,7 @@ app.post("/api/company/records", needDb, cLimit, wrap(createRecord));
 app.post("/api/company/records/:id", needDb, cLimit, wrap(updateRecord));
 app.post("/api/company/records/:id/:act", needDb, cLimit, wrap(actRecord));
 app.post("/api/company/approvals/:id/:act", needDb, cLimit, wrap(actApproval));
+app.post("/api/company/files/:id/delete", needDb, cLimit, wrap(deleteFile));
 app.post("/api/company/requisites", needDb, cLimit, wrap(saveRequisites));
 app.post("/api/company/doc/:fmt", needDb, rateLimit({ max: 30, name:"cdoc" }), wrap(async (req, res) => {
   const fmt = req.params.fmt;
@@ -318,8 +322,8 @@ app.use("/api", (req, res) => res.status(404).json({ error: msg(req.lang, "notFo
 // Fayl nomiga kontent xeshi (?v=...) qo‘shiladi: brauzer faylni bir yil keshlaydi, yangi versiyada URL o‘zgaradi.
 const PUBLIC = join(here, "..", "public");
 const hashOf = f => createHash("sha256").update(readFileSync(join(PUBLIC, f))).digest("hex").slice(0, 10);
-const ASSETS = ["app.css", "boot.js", "app.js", "shared.js", "translit.js", "i18n.js", "a11y.js", "session.js", "search.js", "courts.js", "kabinet.js", "practice.js", "cropper.js", "account.js", "manifest.webmanifest", "icons/icon.svg", "icons/icon-192.png"];
-const MODULES = ["app.js", "shared.js", "translit.js", "i18n.js", "a11y.js", "session.js", "search.js", "courts.js", "kabinet.js", "practice.js", "cropper.js", "account.js"];
+const ASSETS = ["app.css", "boot.js", "app.js", "shared.js", "translit.js", "i18n.js", "a11y.js", "session.js", "search.js", "scan.js", "courts.js", "kabinet.js", "practice.js", "cropper.js", "account.js", "manifest.webmanifest", "icons/icon.svg", "icons/icon-192.png"];
+const MODULES = ["app.js", "shared.js", "translit.js", "i18n.js", "a11y.js", "session.js", "search.js", "scan.js", "courts.js", "kabinet.js", "practice.js", "cropper.js", "account.js"];
 const VER = Object.fromEntries(ASSETS.map(f => [f, hashOf(f)]));
 // Service worker keshi har yangi relizda avtomatik almashadi: versiya — barcha resurslar xeshidan
 const BUILD = createHash("sha256").update(Object.values(VER).join("") + hashOf("index.html")).digest("hex").slice(0, 12);
@@ -478,11 +482,12 @@ app.get("/kompaniya", (req, res, next) => dbEnabled() ? next() : res.status(503)
   if (K && APPROVABLE.includes(K)) data.apState = await approvalStates(ctx.org.id);
   if (K){
     data.rows = await listRecords(ctx.org.id, K, { holat: a.query.holat, qidir: a.query.q, muddat: a.query.muddat, assignee: a.query.meniki === "1" ? a.user.id : null });
-    if (a.query.id){ const r = await getRecord(ctx.org.id, a.query.id); data.record = r?.kind === K ? r : null; }
+    if (a.query.id){ const r = await getRecord(ctx.org.id, a.query.id); data.record = r?.kind === K ? r : null; if (data.record) data.record.files = await filesOf(ctx.org.id, data.record.id); }
   }
   if (b === "kontragentlar") data.parties = await counterparties(ctx.org.id);
   if (b === "tarix") data.history = await activity(ctx.org.id);
   if (b === "qonunlar") data.libUrls = (await listRecords(ctx.org.id, "doc", { holat: "all" })).map(r => r.url).filter(Boolean);
+  ctx.pdfjs = PDFJS_BASE;                                                              // skanerlangan PDF — brauzerda sahifa rasmlari
   return companyPage({ ...a, ctx, b, data });
 }));
 app.get("/kompaniya/eksport/:kind", (req, res, next) => (async () => {
@@ -495,6 +500,7 @@ app.get("/kompaniya/eksport/:kind", (req, res, next) => (async () => {
   res.set({ "Content-Type": "text/csv; charset=utf-8", "Content-Disposition": `attachment; filename="HuquqYol-${kind}-${todayISO()}.csv"`, "Cache-Control": "private, no-store" })
     .send(toCsv(kind, rows, ctx.members));
 })().catch(next));
+app.get("/kompaniya/fayl/:id", (req, res, next) => (async () => { if (!dbEnabled()) return next(); await downloadFile(req, res, next); })().catch(next));
 app.get("/kompaniya/kalendar", (req, res, next) => (async () => {
   if (!dbEnabled()) return next();
   const ctx = await companyCtx(req.user);

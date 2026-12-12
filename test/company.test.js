@@ -24,7 +24,7 @@ before(async () => {
   (await import("../server/mail.js")).useTestMail(mail);
   await new Promise(r => { server = app.listen(0, () => { base = `http://127.0.0.1:${server.address().port}`; r(); }); });
 });
-after(async () => { if (server) server.close(); if (db) await db.closeDb(); });
+after(async () => { if (server) server.close(); if (db) await db.closeDb(); await (await import("../server/ocr.js")).shutdown(); });   // arxiv testi OCR ishchisini ochadi
 
 function client(){
   let cookie = "";
@@ -723,4 +723,58 @@ test("Bildirishnomalar: xat bilan birga yoziladi, sahifa ochilganda o‘qiladi, 
   assert.equal(await unlinkChat(777003), 1);
   if (old === undefined) delete process.env.TELEGRAM_BOT_USERNAME; else process.env.TELEGRAM_BOT_USERNAME = old;
   useTestTelegram(null);
+});
+
+test("Shartnomalar arxivi: PDF matnidan maydonlar, saqlanganda fayl biriktiriladi, faqat o‘z tashkiloti yuklab oladi, arxiv matni qidiruvda, skaner OCR", opts, async () => {
+  const { readFileSync } = await import("node:fs");
+  const own = client(); await reg(own, { name: "Arxiv Egasi", email: "arc.o@test.uz", role: "org", orgName: "«Bog‘ bo‘yi» MChJ" });
+  const out = client(); await reg(out, { name: "Begona Arxiv", email: "arc.b@test.uz", role: "org", orgName: "«Boshqa» MChJ" });
+  const pdf = "data:application/pdf;base64," + Buffer.from("%PDF-1.4\n" + "%".repeat(300)).toString("base64");
+  const text = `MAHSULOT YETKAZIB BERISH SHARTNOMASI № YB-14/2026\nToshkent sh. 15.03.2026\n«Bog‘ bo‘yi» MChJ va «Tarmoq Savdo» MChJ STIR 305123456\nShartnoma summasi 48 500 000 so‘m.\nShartnoma 31.12.2030 yilgacha amal qiladi. Maxsus band: penya 0,1 foiz.`;
+  assert.equal((await client().json("/api/company/scan", { file: pdf, text })).status, 401);
+  let r = await own.json("/api/company/scan", { name: "yetkazib-berish.pdf", file: pdf, text });
+  assert.equal(r.status, 201); assert.equal(r.engine, "pdf");
+  assert.equal(r.fields.party, "«Tarmoq Savdo» MChJ"); assert.equal(r.fields.number, "YB-14/2026"); assert.equal(r.fields.due_date, "2030-12-31");
+  const fileId = r.id;
+  assert.equal((await own.get(`/kompaniya/fayl/${fileId}`)).status, 404);                          // biriktirilmagan — hali arxivda emas
+  // Begona tashkilot bu faylni o‘z yozuviga ulay olmaydi
+  r = await out.json("/api/company/records", { kind: "contract", title: "O‘g‘irlik urinish", party: "X MChJ", file_id: fileId });
+  assert.equal(r.status, 201);
+  assert.equal((await db.one("select record_id from org_files where id = $1", [fileId])).record_id, null);
+  // Egasi saqlaydi — fayl yozuvga
+  r = await own.json("/api/company/records", { kind: "contract", title: "Mahsulot yetkazib berish shartnomasi", party: "«Tarmoq Savdo» MChJ", number: "YB-14/2026", amount: "48500000", currency: "UZS", due_date: "2030-12-31", file_id: fileId });
+  assert.equal(r.status, 201); const rec = r.id;
+  assert.equal(Number((await db.one("select record_id from org_files where id = $1", [fileId])).record_id), rec);
+  const dl = await own.get(`/kompaniya/fayl/${fileId}`);
+  assert.equal(dl.status, 200); assert.equal(dl.headers.get("content-type"), "application/pdf");
+  assert.match(dl.headers.get("content-disposition"), /^attachment; filename="yetkazib-berish\.pdf"/);
+  assert.equal(dl.headers.get("x-content-type-options"), "nosniff"); assert.match(dl.headers.get("content-security-policy"), /sandbox/);
+  assert.ok(Buffer.from(await dl.arrayBuffer()).subarray(0, 5).equals(Buffer.from("%PDF-")));
+  assert.equal((await out.get(`/kompaniya/fayl/${fileId}`)).status, 404);
+  assert.notEqual((await client().get(`/kompaniya/fayl/${fileId}`)).status, 200);
+  // Arxiv matni qidiruvda: reestr va Ctrl+K («penya» faqat fayl matnida)
+  assert.match(await (await own.get("/kompaniya?b=shartnomalar&holat=all&q=penya")).text(), /Mahsulot yetkazib berish shartnomasi/);
+  assert.ok((await own.json("/api/search", { q: "penya" })).items.some(i => i.kind === "record"));
+  assert.ok(!(await out.json("/api/search", { q: "penya" })).items.some(i => i.kind === "record"));
+  // Tahrir sahifasida fayllar ro‘yxati; reestrda 📎
+  const ed = await (await own.get(`/kompaniya?b=shartnomalar&id=${rec}`)).text();
+  assert.match(ed, new RegExp(`/kompaniya/fayl/${fileId}`)); assert.match(ed, /data-scan data-record=/); assert.ok(!/\sstyle=/.test(ed));
+  assert.match(await (await own.get("/kompaniya?b=shartnomalar")).text(), /📎 1 ta fayl/);
+  // Mavjud yozuvga skaner (haqiqiy OCR, rasm) — biriktiriladi; begona yozuvga — 404
+  const jpg = "data:image/jpeg;base64," + readFileSync(new globalThis.URL("./fixtures/yhxx-qaror-foto.jpg", import.meta.url)).toString("base64");
+  r = await own.json("/api/company/scan", { name: "skan.jpg", file: jpg, record: rec });
+  assert.equal(r.status, 201); assert.equal(r.engine, "ocr"); assert.ok(r.excerpt.length > 20);
+  assert.equal((await out.json("/api/company/scan", { name: "x.pdf", file: pdf, text, record: rec })).status, 404);
+  assert.equal((await db.one("select count(*)::int n from org_files where record_id = $1", [rec])).n, 2);
+  // O‘chirish: begona — 404; egasi — o‘chadi; yozuv o‘chsa — fayllar ham
+  assert.equal((await out.json(`/api/company/files/${fileId}/delete`, {})).status, 404);
+  assert.equal((await own.json(`/api/company/files/${fileId}/delete`, {})).status, 200);
+  assert.equal((await own.json(`/api/company/records/${rec}/delete`, {})).status, 200);
+  assert.equal((await db.one("select count(*)::int n from org_files where record_id = $1", [rec])).n, 0);
+  // Biriktirilmagan fayllar 1 kundan keyin tozalanadi (jobs)
+  r = await own.json("/api/company/scan", { name: "eski.pdf", file: pdf, text });
+  await db.q("update org_files set created_at = now() - interval '2 days' where id = $1", [r.id]);
+  const { runJobs } = await import("../server/jobs.js");
+  await runJobs();
+  assert.equal((await db.one("select count(*)::int n from org_files where id = $1", [r.id])).n, 0);
 });

@@ -399,6 +399,8 @@ if (chatList){
 
 // E-IMZO: imzolash oynasi faqat kerakli sahifada yuklanadi (public/esign.js)
 if (document.querySelector("[data-esign]")) import("/esign.js").catch(() => {});
+// Kompaniya arxivi: skaner / PDF’dan to‘ldirish va fayl biriktirish (public/scan.js — faqat bosilganda yuklanadi)
+document.addEventListener("click", e => { const b = e.target.closest("[data-scan]"); if (b && !b.disabled){ e.preventDefault(); import("/scan.js").then(m => m.pick(b)).catch(() => {}); } });
 // Imzoni kod bo‘yicha tekshirish (/imzo): forma sahifaga o‘tadi (CSP form-action 'none' — yuborish JavaScript orqali)
 for (const f of document.querySelectorAll("form[data-goto]")) f.addEventListener("submit", e => {
   e.preventDefault();

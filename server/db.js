@@ -273,6 +273,17 @@ const MIGRATIONS = [
    alter table users add column tg_chat_id text unique, add column tg_linked_at timestamptz;
    alter table user_tokens drop constraint if exists user_tokens_kind_check;
    alter table user_tokens add constraint user_tokens_kind_check check (kind in ('verify','reset','invite','login','tg'));`,
+  // v4.14: shartnomalar arxivi — asl fayl (skaner / PDF) va qidiruv uchun matn; faqat shu tashkilot
+  `create table org_files(
+     id bigserial primary key,
+     org_id bigint not null references organizations(id) on delete cascade,
+     record_id bigint references org_records(id) on delete cascade,
+     name text not null, mime text not null check (mime in ('application/pdf','image/jpeg','image/png')),
+     size int not null check (size > 0), sha256 text not null, data bytea not null,
+     text text, engine text, uploaded_by bigint references users(id) on delete set null,
+     created_at timestamptz not null default now());
+   create index org_files_record on org_files(record_id);
+   create index org_files_org on org_files(org_id, created_at);`,
   // v4.9: yurist hisoblari — pul to‘g‘ridan-to‘g‘ri yuristga (rekvizitlar profilda, hisobda nusxasi)
   `alter table lawyer_profiles add column payout jsonb;
    create table invoices(

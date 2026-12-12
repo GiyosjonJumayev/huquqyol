@@ -87,6 +87,11 @@ const T = {
   filter: ["Ko‘rsatish", "Показать"], csv: ["Excel (CSV)", "Excel (CSV)"], ics: ["Kalendarga (.ics)", "В календарь (.ics)"],
   add: ["Qo‘shish", "Добавить"], edit: ["Tahrirlash", "Изменить"], save: ["Saqlash", "Сохранить"], cancelEdit: ["Bekor qilish", "Отмена"],
   done: ["Bajarildi", "Выполнено"], reopen: ["Qayta ochish", "Открыть снова"], del: ["O‘chirish", "Удалить"],
+  scanBtn: ["📷 Skaner yoki PDF’dan to‘ldirish", "📷 Заполнить со скана или PDF"],
+  scanHint: ["Shartnoma rasmini yoki PDF faylini tanlang: maydonlar avtomatik taklif qilinadi, asl fayl arxivga biriktiriladi. Hujjat AI’ga yuborilmaydi — matn shu serverda o‘qiladi.", "Выберите фото договора или PDF: поля будут предложены автоматически, исходный файл попадёт в архив. Документ не отправляется в AI — текст читается на этом сервере."],
+  files: ["Arxiv (asl fayllar)", "Архив (исходные файлы)"], filesNone: ["Hali fayl biriktirilmagan.", "Файлы пока не прикреплены."],
+  attach: ["📎 Fayl biriktirish (PDF, JPG, PNG)", "📎 Прикрепить файл (PDF, JPG, PNG)"], fileDel: ["O‘chirish", "Удалить"], fileDl: ["Yuklab olish", "Скачать"],
+  filesTag: ["{n} ta fayl", "файлов: {n}"], ocrTag: ["skanerdan o‘qilgan", "распознано со скана"],
   empty: ["Hozircha yozuv yo‘q.", "Пока записей нет."], found: ["Topildi: {n}", "Найдено: {n}"], newOf: ["Yangi yozuv", "Новая запись"], editOf: ["Yozuvni tahrirlash", "Изменить запись"],
   // Maydonlar
   f_title_contract: ["Shartnoma predmeti", "Предмет договора"], f_title_deadline: ["Nima qilish kerak", "Что нужно сделать"], f_title_letter: ["Mazmuni (qisqa)", "Содержание (кратко)"], f_title_doc: ["Hujjat nomi", "Название документа"],
@@ -222,7 +227,7 @@ function registry(t, lang, ctx, kind, sec, d, today, query){
       <button class="linkbtn danger" type="button" data-post="/api/company/records/${r.id}/delete" data-confirm>${esc(t("del"))}</button>`;
   const cat = r => r.category ? t("cat_" + r.category) : "";
   const COLS = {
-    contract: [[t("c_number"), r => esc(r.number || "—")], [t("f_title_contract"), r => `<b>${esc(r.title)}</b>${apTag(r)}`], [t("c_party"), r => `${esc(r.party || "—")}${r.party_inn ? `<br><span class="small muted">${esc(r.party_inn)}</span>` : ""}`],
+    contract: [[t("c_number"), r => esc(r.number || "—")], [t("f_title_contract"), r => `<b>${esc(r.title)}</b>${r.files ? ` <a class="tag" href="/kompaniya?b=${sec}&id=${r.id}#forma">📎 ${esc(t("filesTag", { n: r.files }))}</a>` : ""}${apTag(r)}`], [t("c_party"), r => `${esc(r.party || "—")}${r.party_inn ? `<br><span class="small muted">${esc(r.party_inn)}</span>` : ""}`],
       [t("c_sum"), r => esc(money(r.amount, r.currency, lang)), "numc"], [t("c_due"), r => `${esc(date(r.due_date, lang))}<br>${dueBadge(r, t, today)}`]],
     deadline: [[t("c_due"), r => `${esc(date(r.due_date, lang))}<br>${dueBadge(r, t, today)}`], [t("f_title_deadline"), r => `<b>${esc(r.title)}</b>${r.repeat !== "none" ? ` <span class="tag">↻ ${esc(t("r_" + r.repeat))}</span>` : ""}`], [t("c_type"), r => esc(cat(r))]],
     letter: [[t("c_number"), r => `<b>${esc(r.number || "—")}</b><br><span class="tag ${r.direction}">${esc(t(r.direction === "in" ? "d_in" : "d_out"))}</span>${apTag(r)}`], [t("c_date"), r => esc(date(r.start_date, lang))],
@@ -283,9 +288,21 @@ function recordForm(t, lang, ctx, kind, sec, r, query){
   else body = `${title}<div class="grid2">${cats}${field(id("no"), t("f_number"), inp(id("no"), "number", v.number, `maxlength="60"`))}
       ${dt("start_date", t("f_start_doc"), v.start_date)}${dt("due_date", t("f_due_doc"), v.due_date)}${remind(30)}</div>
       ${field(id("u"), t("f_url"), inp(id("u"), "url", v.url, `type="url" maxlength="500" placeholder="https://"`))}${note}`;
+  // Skanerdan to‘ldirish (muddatlardan tashqari) va tahrirda — arxiv fayllari (public/scan.js)
+  const scan = kind === "deadline" ? "" : r ? filesBox(t, r, ctx)
+    : `<div class="scanrow"><button class="btn ghost" type="button" data-scan data-pdfjs="${esc(ctx.pdfjs || "")}">${esc(t("scanBtn"))}</button>
+      <p class="small muted">${esc(t("scanHint"))}</p><div class="scanout" data-scan-out role="status" aria-live="polite"></div></div>`;
   return `<details class="card addbox" id="forma"${open ? " open" : ""}><summary><b>${esc(r ? t("editOf") : `+ ${t("add")}`)}</b></summary>
-    <form class="kform" data-api="${r ? `/api/company/records/${r.id}` : "/api/company/records"}" novalidate>${r ? "" : `<input type="hidden" name="kind" value="${kind}">`}${body}
+    ${scan}<form class="kform" data-api="${r ? `/api/company/records/${r.id}` : "/api/company/records"}" novalidate>${r ? "" : `<input type="hidden" name="kind" value="${kind}">`}${body}
       <p class="rowbtn"><button class="btn primary" type="submit">${esc(t(r ? "save" : "add"))}</button>${r ? `<a class="btn ghost" href="/kompaniya?b=${sec}">${esc(t("cancelEdit"))}</a>` : ""}</p>${err}</form></details>`;
+}
+
+function filesBox(t, r, ctx){
+  const kb = n => n >= 1048576 ? `${(n / 1048576).toFixed(1).replace(".", ",")} MB` : `${Math.max(1, Math.round(n / 1024))} KB`;
+  const list = (r.files || []).map(f => `<li><a href="/kompaniya/fayl/${f.id}" download>${esc(f.name)}</a> <span class="small muted">· ${kb(f.size)}${f.engine === "ocr" ? ` · ${esc(t("ocrTag"))}` : ""}</span>
+      <button class="linkbtn danger" type="button" data-post="/api/company/files/${f.id}/delete" data-confirm>${esc(t("fileDel"))}</button></li>`).join("");
+  return `<div class="filesbox"><p class="lbl">${esc(t("files"))}</p>${list ? `<ul class="filelist">${list}</ul>` : `<p class="small muted">${esc(t("filesNone"))}</p>`}
+    <p><button class="btn ghost sm" type="button" data-scan data-record="${r.id}" data-pdfjs="${esc(ctx.pdfjs || "")}">${esc(t("attach"))}</button></p><div class="scanout" data-scan-out role="status" aria-live="polite"></div><p class="err" data-err hidden></p></div>`;
 }
 
 // ---------- Hujjat tayyorlash ----------

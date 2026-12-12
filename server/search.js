@@ -86,7 +86,8 @@ export async function search({ q: raw, lang = "uz", user = null }){
     }
     if (role === "org" && user.org_id && like){
       const recs = (await dbq(`select id, kind, title, party, number from org_records where org_id = $1
-        and (title ilike $2 or party ilike $2 or number ilike $2) order by updated_at desc limit $3`, [user.org_id, like, MAX.record])).rows;
+        and (title ilike $2 or party ilike $2 or number ilike $2 or exists (select 1 from org_files f where f.record_id = org_records.id and f.text ilike $2))
+        order by updated_at desc limit $3`, [user.org_id, like, MAX.record])).rows;
       out.push(...recs.map(x => ({ kind: "record", title: x.title, sub: [x.party, x.number].filter(Boolean).join(" · "),
         href: `/kompaniya?b=${SECTION[x.kind] || "umumiy"}&holat=all&q=${encodeURIComponent(x.title)}` })));
     }
