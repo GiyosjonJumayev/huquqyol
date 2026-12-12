@@ -18,6 +18,8 @@ import { approvedLawyers, recordView, applyToDb, requestConsultation, actConsult
 import { casePage, verifyPage } from "./casePage.js";
 import { guideStep } from "./guide.js";
 import { search } from "./search.js";
+import { getNotifications, readNotifications, telegramLink, telegramUnlink, markSeen, listFor, telegramReady } from "./notify.js";
+import { notificationsPage } from "./notifyPage.js";
 import { actInvoice, invoicesOf, invoiceFor, invoiceDoc } from "./invoices.js";
 import { audit } from "./billing.js";
 import { regionOfForm, REGIONS } from "./regions.js";
@@ -251,6 +253,10 @@ app.get("/api/consultations/:id/messages", needDb, wrap(getMessages));
 app.post("/api/subscriptions", needDb, rateLimit({ max: Number(process.env.AUTH_RATE || 10) * 2, name:"sub" }), wrap(subscribe));
 app.post("/api/consultations", needDb, rateLimit({ max: 10, name:"cons" }), wrap(requestConsultation));
 app.post("/api/consultations/:id/:act", needDb, rateLimit({ max: 60, name:"consact" }), wrap(actConsultation));
+app.get("/api/notifications", needDb, wrap(getNotifications));
+app.post("/api/notifications/read", needDb, rateLimit({ max: 60, name:"ntread" }), wrap(readNotifications));
+app.post("/api/telegram/link", needDb, rateLimit({ max: 10, name:"tglink" }), wrap(telegramLink));
+app.post("/api/telegram/unlink", needDb, wrap(telegramUnlink));
 app.post("/api/invoices/:id/:act", needDb, rateLimit({ max: 30, name:"invact" }), wrap(actInvoice));
 // Admin amallari
 app.post("/api/admin/:kind/:id/:act", needDb, wrap(adminAct));
@@ -378,6 +384,7 @@ function bizPage(render){
       accHref: `/account.js?v=${VER["account.js"]}`, fs, query, id: req.params.id, user: req.user, extra, db: dbEnabled(), res, req });
     if (!html) return next();
     if (html === REDIRECTED) return;
+    if (req.user) markSeen(req.user.id, req.originalUrl.replace(/([?&])lang=[^&]*&?/, "$1").replace(/[?&]$/, ""));   // shu sahifaga olib borgan bildirishnomalar — o‘qilgan
     res.set({ "Cache-Control": req.user ? "private, no-store" : "no-cache", "Vary":"Cookie, Accept-Language", "Content-Language": HTML_LANG[forced || req.lang] }).type("html").send(withTheme(req, html));
   })(req, res, next);
 }
@@ -517,6 +524,10 @@ const tokenPage = (kind, render) => bizPage(async a => { a.res.set("Referrer-Pol
 app.get("/parol-tiklash", tokenPage("reset", resetPage));
 app.get("/tasdiqlash", tokenPage("verify", confirmPage));
 app.get("/kirish/havola", tokenPage("login", linkPage));
+app.get("/bildirishnomalar", (req, res, next) => dbEnabled() ? next() : res.status(503).type("text").send("DB"), bizPage(async a => {
+  const tg = await one("select tg_linked_at from users where id = $1", [a.user.id]);
+  return notificationsPage({ ...a, items: await listFor(a.user.id, a.lang, 100), tg: { ready: telegramReady(), linkedAt: tg?.tg_linked_at } });
+}));
 app.get("/xavfsizlik", bizPage(async a => securityPage({ ...a, sessions: await sessionsOf(a.req) })));
 app.get("/malumotlarim", rateLimit({ max: 5, name:"export" }), wrap(exportData));
 app.get("/hisob/tolovlar", bizPage(async a => paymentsPage({ ...a, list: await myPayments(a.user.id) })));

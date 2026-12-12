@@ -83,7 +83,19 @@ export function createBot(token, { botInfo, now = () => Date.now(), today = () =
     await ctx.replyWithDocument(new InputFile(docx.data, docx.name), { caption: r.caption });
   };
 
-  bot.command("start", safe(async (ctx, s) => send(ctx, startScreen(s.lang))));
+  // /start <kalit> — saytdagi «Telegram’ni ulash» havolasi (bir martalik, 15 daqiqa); kalitsiz — oddiy boshlash
+  bot.command("start", safe(async (ctx, s) => {
+    const key = String(ctx.match || "").trim();
+    if (!/^[A-Za-z0-9_-]{30,64}$/.test(key)) return send(ctx, startScreen(s.lang));
+    const { linkChat } = await import("../server/notify.js");
+    const r = await linkChat(key, ctx.chat.id);
+    if (r.ok) return ctx.reply(botT(s.lang)("tgLinked").replace("{name}", r.name ? `, ${r.name}` : ""));
+    return ctx.reply(botT(s.lang)(r.reason === "off" ? "tgNoDb" : "tgBad"));
+  }));
+  bot.command("stop", safe(async (ctx, s) => {
+    const { unlinkChat } = await import("../server/notify.js");
+    return ctx.reply(botT(s.lang)(await unlinkChat(ctx.chat.id) ? "tgStopped" : "tgNone"));
+  }));
   bot.command("help", safe(async (ctx, s) => send(ctx, { text: botT(s.lang)("help") })));
   bot.command("lang", safe(async (ctx, s) => { const sc = startScreen(s.lang); return send(ctx, { text: esc(botT(s.lang)("chooseLang")), keyboard: sc.keyboard }); }));
   bot.command("delete", safe(async (ctx, s) => { const lang = s.lang; sessions.delete(ctx.chat.id); return ctx.reply(botT(lang)("deleted")); }));

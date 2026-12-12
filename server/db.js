@@ -262,6 +262,17 @@ const MIGRATIONS = [
   `alter table lawyer_profiles add column review_price bigint, add column review_days int;
    alter table consultations add column kind text not null default 'consult' check (kind in ('consult','review')),
      add column review_days int, add column review_due date, add column review jsonb;`,
+  // v4.13: bildirishnomalar markazi va Telegram (faqat chat_id)
+  `create table notifications(
+     id bigserial primary key,
+     user_id bigint not null references users(id) on delete cascade,
+     kind text not null, vars jsonb not null default '{}', link text not null default '/',
+     created_at timestamptz not null default now(), read_at timestamptz);
+   create index notifications_user on notifications(user_id, created_at desc);
+   create index notifications_unread on notifications(user_id) where read_at is null;
+   alter table users add column tg_chat_id text unique, add column tg_linked_at timestamptz;
+   alter table user_tokens drop constraint if exists user_tokens_kind_check;
+   alter table user_tokens add constraint user_tokens_kind_check check (kind in ('verify','reset','invite','login','tg'));`,
   // v4.9: yurist hisoblari — pul to‘g‘ridan-to‘g‘ri yuristga (rekvizitlar profilda, hisobda nusxasi)
   `alter table lawyer_profiles add column payout jsonb;
    create table invoices(

@@ -35,12 +35,20 @@ export function renderMail(kind, lang, vars, link){
 }
 /** Xat yuborish. Xato foydalanuvchi oqimini to‘xtatmaydi; manzil va matn logga yozilmaydi. */
 export async function sendMail(to, kind, { lang = "uz", vars = {}, link }){
-  const m = renderMail(kind, lang, vars, link);
-  if (testBox){ testBox.push({ to, kind, link, ...m }); return true; }
+  const m = { ...renderMail(kind, lang, vars, link), link };
+  // Saytdagi bildirishnoma va Telegram (server/notify.js) — xat bilan parallel, xat o‘chiq bo‘lsa ham; xatni kechiktirmaydi
+  const note = import("./notify.js").then(n => n.record(to, kind, { lang, vars, link })).catch(() => {});
+  const sent = await deliver(to, kind, m);
+  await note;
+  return sent;
+}
+async function deliver(to, kind, m){
+  if (testBox){ testBox.push({ to, kind, link: m.link, ...m }); return true; }
   if (!url()) return false;
   try {
     if (!transport){ const { default: nodemailer } = await import("nodemailer"); transport = nodemailer.createTransport(url(), { connectionTimeout: 10000, socketTimeout: 20000 }); }
-    await transport.sendMail({ from: process.env.MAIL_FROM || "HuquqYo‘l <no-reply@localhost>", to, ...m });
+    const { link, ...mail } = m;
+    await transport.sendMail({ from: process.env.MAIL_FROM || "HuquqYo‘l <no-reply@localhost>", to, ...mail });
     return true;
   } catch (e){ console.error("[mail]", kind, e.code || e.message); return false; }
 }

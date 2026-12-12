@@ -673,3 +673,54 @@ test("Ctrl+K qidiruv: faqat o‘zi ishtirok etgan ishlar va o‘z tashkiloti yoz
   assert.ok(!(await find(out, "IJ-7")).some(i => i.kind === "record"));
   assert.ok(!(await find(own, "%")).some(i => i.kind === "record"));                          // LIKE belgilari ekranlanadi
 });
+
+test("Bildirishnomalar: xat bilan birga yoziladi, sahifa ochilganda o‘qiladi, faqat egasiga; Telegram — bir martalik havola, faqat sarlavha va havola", opts, async () => {
+  const { useTestTelegram, linkChat, unlinkChat } = await import("../server/notify.js");
+  const tg = []; useTestTelegram(tg);
+  const lw = client(); await reg(lw, { name: "Xabar Yurist", email: "nt.y@test.uz", role: "lawyer" });
+  const lid = Number((await db.one("select id from lawyer_profiles where name = 'Xabar Yurist'")).id);
+  const cit = client(); await reg(cit, { name: "Xabar Fuqaro", email: "nt.f@test.uz" });
+  const cid = Number((await db.one("select id from users where email = 'nt.f@test.uz'")).id);
+  const con = Number((await db.one("insert into consultations(lawyer_id, citizen_id, message, status, scenario) values ($1, $2, 'x', 'requested', 'aliment') returning id", [lid, cid])).id);
+  const wait = async fn => { for (let i = 0; i < 40; i++){ const v = await fn(); if (v) return v; await new Promise(r => setTimeout(r, 25)); } return fn(); };
+  const count = async c => (await (await c.get("/api/notifications?faqat=son")).json()).unread;
+  assert.equal((await client().get("/api/notifications")).status, 401);
+  assert.equal((await cit.json(`/api/consultations/${con}/message`, { body: "Maxfiy matn: pasport AA1234567" })).status, 201);
+  assert.equal(await wait(async () => (await count(lw)) === 1), true);
+  const list = await (await lw.get("/api/notifications")).json();
+  assert.match(list.items[0].title, new RegExp(`Ish №${con}`)); assert.equal(list.items[0].link, `/hisob/ish/${con}#xabarlar`);
+  assert.doesNotMatch(JSON.stringify(list), /pasport/);                                             // xabar matni saqlanmaydi
+  assert.equal(await count(cit), 0);                                                                 // yuboruvchiga emas
+  // Begona bildirishnomani o‘qilgan qila olmaydi; ish sahifasi ochilganda o‘qiladi
+  assert.equal((await cit.json("/api/notifications/read", { id: list.items[0].id })).status, 404);
+  assert.equal((await lw.get(`/hisob/ish/${con}`)).status, 200);
+  assert.equal(await wait(async () => (await count(lw)) === 0), true);
+  const page = await (await lw.get("/bildirishnomalar")).text();
+  assert.match(page, new RegExp(`Ish №${con}`)); assert.ok(!/\sstyle=/.test(page));
+  // Telegram: bot nomisiz — 503; nom bilan — bir martalik havola
+  const old = process.env.TELEGRAM_BOT_USERNAME;
+  delete process.env.TELEGRAM_BOT_USERNAME;
+  assert.equal((await lw.json("/api/telegram/link", {})).status, 503);
+  process.env.TELEGRAM_BOT_USERNAME = "huquqyol_test_bot";
+  const r = await lw.json("/api/telegram/link", {});
+  const key = /^https:\/\/t\.me\/huquqyol_test_bot\?start=([A-Za-z0-9_-]{30,64})$/.exec(r.url)?.[1];
+  assert.ok(key, r.url);
+  assert.deepEqual(await linkChat(key, 777001), { ok: true, name: "Xabar Yurist" });
+  assert.equal((await linkChat(key, 777002)).ok, false);                                             // bir marta
+  assert.match(await (await lw.get("/bildirishnomalar")).text(), /Telegram ulangan/);
+  await db.q("update consultations set msg_notified_at = null where id = $1", [con]);
+  tg.length = 0;
+  await cit.json(`/api/consultations/${con}/message`, { body: "Ikkinchi maxfiy matn" });
+  const m = await wait(async () => tg.find(x => x.chatId === "777001"));
+  assert.ok(m); assert.match(m.text, new RegExp(`Ish №${con}`)); assert.match(m.text, new RegExp(`/hisob/ish/${con}#xabarlar`));
+  assert.doesNotMatch(m.text, /maxfiy matn/i);                                                       // faqat sarlavha va havola
+  // Hammasini o‘qish, uzish (sayt va /stop)
+  assert.equal((await lw.json("/api/notifications/read", {})).unread, 0);
+  assert.equal((await lw.json("/api/telegram/unlink", {})).status, 200);
+  assert.equal((await db.one("select tg_chat_id from users where email = 'nt.y@test.uz'")).tg_chat_id, null);
+  const key2 = /start=(.+)$/.exec((await lw.json("/api/telegram/link", {})).url)[1];
+  await linkChat(key2, 777003);
+  assert.equal(await unlinkChat(777003), 1);
+  if (old === undefined) delete process.env.TELEGRAM_BOT_USERNAME; else process.env.TELEGRAM_BOT_USERNAME = old;
+  useTestTelegram(null);
+});

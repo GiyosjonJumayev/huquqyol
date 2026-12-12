@@ -34,6 +34,8 @@ export async function runJobs(now = Date.now()){
     // «Ish xonasi» xabarlari ham yopilgan ishlarda 90 kundan keyin o‘chiriladi
     r.messages = await n(`delete from consultation_messages m using consultations c where c.id = m.consultation_id
       and c.status in ('completed','declined','cancelled') and c.updated_at < now() - interval '90 days'`);
+    // Bildirishnomalar 90 kundan keyin o‘chiriladi
+    r.notifications = await n("delete from notifications where created_at < now() - interval '90 days'");
     // E-IMZO imzolari ish paketi bilan birga yo‘qoladi
     r.signatures = await n("delete from signatures s using consultations c where c.id = s.consultation_id and c.case_data is null");
     await run("delete from audit_log where at < now() - interval '3 years'");

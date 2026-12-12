@@ -3,6 +3,13 @@
 import { toCyrillic } from "../public/translit.js";
 
 const M = {
+  tgLinked:{ uz:"✅ Bildirishnomalar ulandi{name}. Endi saytdagi yangiliklar (ish xonasi, hisoblar, kelishuvlar, muddatlar) shu yerga qisqa xabar bo‘lib keladi — ish matnisiz.\nTo‘xtatish: /stop",
+    ru:"✅ Уведомления подключены{name}. Новости с сайта (комната дела, счета, согласования, сроки) будут приходить сюда коротким сообщением — без текста дела.\nОтключить: /stop" },
+  tgBad:{ uz:"Havola eskirgan yoki allaqachon ishlatilgan. Saytda «Bildirishnomalar» sahifasidan yangi havola oling (15 daqiqa ishlaydi).",
+    ru:"Ссылка устарела или уже использована. Получите новую на сайте в разделе «Уведомления» (действует 15 минут)." },
+  tgNoDb:{ uz:"Bildirishnomalar hozir ishlamayapti. Keyinroq urinib ko‘ring.", ru:"Уведомления сейчас недоступны. Попробуйте позже." },
+  tgStopped:{ uz:"🔕 Bildirishnomalar to‘xtatildi. Qayta ulash — saytdagi «Bildirishnomalar» sahifasida.", ru:"🔕 Уведомления отключены. Подключить снова — на сайте в разделе «Уведомления»." },
+  tgNone:{ uz:"Bu chat hech qaysi hisobga ulanmagan.", ru:"Этот чат не подключён ни к одному аккаунту." },
   start:{
     uz:"Assalomu alaykum! Men <b>HuquqYo‘l</b> botiman.\nMuammoingizni oddiy so‘z bilan yozing — qaysi qonun himoya qilishini, muddatni va qadamlarni aytaman, tayyor arizani PDF va Word shaklida beraman.",
     ru:"Здравствуйте! Я бот <b>HuquqYo‘l</b>.\nОпишите проблему своими словами — я скажу, какой закон вас защищает, какой срок и что делать, и подготовлю заявление в PDF и Word." },

@@ -70,6 +70,7 @@ const NI = {
   user: '<circle cx="12" cy="8.5" r="3.5"/><path d="M5 19.5c.8-3.6 3.6-5.5 7-5.5s6.2 1.9 7 5.5"/>',
   profile: '<rect x="4" y="3.5" width="16" height="17" rx="2.5"/><circle cx="12" cy="10" r="2.6"/><path d="M8 16.5c.6-1.7 2.1-2.6 4-2.6s3.4.9 4 2.6"/>',
   shield: '<path d="M12 3.5 5 6v5.5c0 4.2 3 7.6 7 9 4-1.4 7-4.8 7-9V6z"/><path d="m9 12 2 2 4-4"/>',
+  bell: '<path d="M6 16.5V11a6 6 0 0 1 12 0v5.5l1.5 2h-15z"/><path d="M10 20.5a2 2 0 0 0 4 0"/>',
   search: '<circle cx="11" cy="11" r="6.5"/><path d="m16 16 4.5 4.5"/>',
   logout: '<path d="M15 4h3a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-3"/><path d="M10 17l-5-5 5-5"/><path d="M5 12h11"/>'
 };
@@ -126,6 +127,7 @@ export function siteNav({ lang = "uz", t, mode = "page", path = "/", user = null
     ${brand}
     <nav class="navlinks" aria-label="${esc(t("navLabel"))}">${linksHTML}</nav>
     <div class="navright">
+      <a class="btn ghost bellbtn" href="/bildirishnomalar" data-bell aria-label="${esc(t("ntTitle"))}" title="${esc(t("ntTitle"))}">${ni("bell")}<span class="cnt alert" data-bell-n hidden></span></a>
       <button class="btn ghost srchbtn" type="button" data-search aria-haspopup="dialog" aria-keyshortcuts="Control+K Meta+K" title="${esc(t("srTitle"))} (Ctrl+K)">${ni("search")}<span class="sr">${esc(t("srTitle"))}</span><kbd aria-hidden="true">Ctrl K</kbd></button>
       ${a11yBtn}
       <details class="navdd langdd"><summary title="${esc(t("langGroup"))}">${FLAG}<span>${LANG_LABEL[lang][0]}</span>${ni("chev", "chev")}<span class="sr"> — ${esc(t("langGroup"))}</span></summary><div class="ddpanel">${langGroup}</div></details>
@@ -145,6 +147,7 @@ export function applyNavState(d, t){
   const nav = d?.nav || GUEST_NAV, user = d?.user || null;
   document.querySelectorAll("[data-nav]").forEach(a => { a.hidden = !nav.includes(a.dataset.nav); });
   document.querySelectorAll(".navbar").forEach(n => n.toggleAttribute("data-auth", !!user));
+  document.dispatchEvent(new Event("hy:auth"));                                       // 🔔 soni (public/session.js)
   if (user){
     document.querySelectorAll("[data-acct]").forEach(el => { el.innerHTML = acctHTML(user, t, { nav }); });
     document.querySelectorAll("[data-acct-full]").forEach(el => { el.innerHTML = acctHTML(user, t, { full: true, nav }); });

@@ -18,6 +18,7 @@ const M = {
   title:{ uz:"HuquqYo‘l — huquqiy yo‘l xaritasi", ru:"HuquqYo‘l — правовая дорожная карта" },
   skip:{ uz:"Asosiy qismga o‘tish", ru:"Перейти к основному содержанию" },
   homeLabel:{ uz:"HuquqYo‘l — boshiga qaytish", ru:"HuquqYo‘l — на главную" },
+  ntTitle:{ uz:"Bildirishnomalar", ru:"Уведомления" },
   srTitle:{ uz:"Qidirish", ru:"Поиск" },
   srPh:{ uz:"Holat, modda raqami, sahifa yoki ishingiz…", ru:"Ситуация, номер статьи, страница или ваше дело…" },
   srKeys:{ uz:"↑ ↓ — tanlash · Enter — ochish · Esc — yopish · Ctrl+K — istalgan sahifadan", ru:"↑ ↓ — выбор · Enter — открыть · Esc — закрыть · Ctrl+K — с любой страницы" },

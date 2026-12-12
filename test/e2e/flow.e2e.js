@@ -499,6 +499,7 @@ test("Navbar har bir rol uchun: 1024 / 1280 / 1440 da hech narsa ustma-ust emas;
         // Server sahifasi (rolga qarab chizilgan navbar)
         const p = await page({ viewport: { width, height: 800 } });
         await p.route(base + "__nav", x => x.fulfill({ contentType: "text/html", body: html }));
+        if (user) await p.route(base + "api/notifications?faqat=son", x => x.fulfill({ contentType: "application/json", body: '{"unread":3}' }));   // 🔔 nishonchasi ham sig‘ishi kerak
         await p.goto(base + "__nav");
         await p.waitForLoadState("networkidle");
         const s = await check(p);
@@ -521,6 +522,7 @@ test("Navbar har bir rol uchun: 1024 / 1280 / 1440 da hech narsa ustma-ust emas;
   const k = await page({ viewport: { width: 1600, height: 900 } });
   let loggedOut = false;
   await k.route(base + "api/me", x => x.fulfill({ contentType: "application/json", body: JSON.stringify({ user: { name: "Aziza Karimova", role: "admin" }, nav: navFor("admin") }) }));
+  await k.route(base + "api/notifications?faqat=son", x => x.fulfill({ contentType: "application/json", body: '{"unread":12}' }));
   await k.route(base + "api/auth/logout", x => { loggedOut = true; return x.fulfill({ contentType: "application/json", body: '{"ok":true,"next":"/"}' }); });
   await k.goto(base);
   await k.waitForSelector(".acctdd > summary");

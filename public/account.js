@@ -117,7 +117,7 @@ document.addEventListener("submit", async e => {
 function showResult(box, d, f){
   if (!box) return;
   for (const el of box.querySelectorAll("[data-fill]")){ const v = d[el.dataset.fill] || ""; el.textContent = "abs" in el.dataset ? location.origin + v : v; }
-  for (const el of box.querySelectorAll("[data-fill-href]")) if (/^otpauth:\/\//.test(d[el.dataset.fillHref] || "")) el.href = d[el.dataset.fillHref];
+  for (const el of box.querySelectorAll("[data-fill-href]")) if (/^(otpauth:\/\/|https:\/\/t\.me\/[A-Za-z0-9_]{5,32}\?start=[A-Za-z0-9_-]{30,64}$)/.test(d[el.dataset.fillHref] || "")) el.href = d[el.dataset.fillHref];   // faqat 2FA va Telegram havolasi
   for (const el of box.querySelectorAll("[data-fill-list]")) el.replaceChildren(...(d[el.dataset.fillList] || []).map(x => { const li = document.createElement("li"); li.textContent = x; return li; }));
   box.hidden = false;
   if (!box.contains(f) && !f.contains(box)) f.hidden = true;

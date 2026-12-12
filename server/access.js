@@ -27,7 +27,8 @@ export const PAGES = [
   { path: "/tasdiqlash",       roles: ALL },
   { path: "/robots.txt",       roles: ALL },
   { path: "/sitemap.xml",      roles: ALL },
-  { path: "/xavfsizlik",       roles: USERS },        // parol, 2FA, qurilmalar, ma’lumotlarim
+  { path: "/xavfsizlik",       roles: USERS },
+  { path: "/bildirishnomalar", roles: USERS },        // bildirishnomalar va Telegram ulanishi        // parol, 2FA, qurilmalar, ma’lumotlarim
   { path: "/hisob/tolovlar",   roles: ["citizen", "lawyer", "org"] },
   { path: "/malumotlarim", roles: USERS },
   { path: "/tolov/:id",        roles: ["citizen", "lawyer", "org"] },   // egasi — handler ichida
@@ -74,6 +75,10 @@ export const API = [
   { method: "POST", path: "/api/consultations",          roles: ["citizen", "lawyer", "org"] },
   { method: "POST", path: "/api/consultations/:id/:act", roles: ["citizen", "lawyer", "org"] },   // egasi — handler ichida tekshiriladi
   { method: "GET",  path: "/api/consultations/:id/messages", roles: ["citizen", "lawyer", "org"] }, // «Ish xonasi»: faqat ikki ishtirokchi (handler ichida)
+  { method: "GET",  path: "/api/notifications",         roles: USERS },
+  { method: "POST", path: "/api/notifications/read",    roles: USERS },
+  { method: "POST", path: "/api/telegram/link",         roles: USERS },
+  { method: "POST", path: "/api/telegram/unlink",       roles: USERS },
   { method: "POST", path: "/api/invoices/:id/:act",      roles: ["citizen", "lawyer", "org"] },   // yurist hisobi: faqat ikki tomon (handler ichida)
   { method: "GET",  path: "/api/esign/case/:id",         roles: ["citizen", "lawyer", "org"] },   // E-IMZO: imzolanadigan matn — faqat ikki ishtirokchi
   { method: "POST", path: "/api/esign/case/:id",         roles: ["citizen", "lawyer", "org"] },

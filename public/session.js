@@ -10,6 +10,31 @@ document.addEventListener("click", async e => {
   location.assign(b.dataset.next || "/");
 });
 
+// 🔔 Bildirishnomalar soni: kirgan foydalanuvchida sahifa ochilganda va oynaga qaytilganda (faqat son, matn yo‘q)
+const T_NT = { uz: ["Bildirishnomalar", "ta yangi"], cyr: ["Билдиришномалар", "та янги"], ru: ["Уведомления", "новых"] };
+let bellBusy = false, bellOff = false;
+async function refreshBell(){
+  if (bellBusy || bellOff || !document.querySelector(".navbar[data-auth]") || !document.querySelector("[data-bell]")) return;
+  bellBusy = true;
+  try {
+    const r = await fetch("/api/notifications?faqat=son", { credentials: "same-origin" });
+    if (!r.ok){ r.body?.cancel().catch(() => {}); if (r.status === 401) bellOff = true; return; }   // tanani yopamiz (so‘rov ochiq qolmasin); sessiya yo‘q — qayta so‘ramaymiz
+    const n = Number((await r.json()).unread) || 0, [name, word] = T_NT[document.documentElement.dataset.lang] || T_NT.uz;
+    document.querySelectorAll("[data-bell]").forEach(a => {
+      const b = a.querySelector("[data-bell-n]"); b.textContent = n > 99 ? "99+" : String(n); b.hidden = !n;
+      a.setAttribute("aria-label", n ? `${name}: ${n} ${word}` : name);
+    });
+  } catch {} finally { bellBusy = false; }
+}
+document.addEventListener("hy:auth", refreshBell);
+document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible") refreshBell(); });
+if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", refreshBell); else refreshBell();
+// Bildirishnoma havolasi bosilganda — o‘qilgan (sahifa almashsa ham so‘rov yetib boradi)
+document.addEventListener("click", e => {
+  const a = e.target.closest("a[data-nread]"); if (!a) return;
+  fetch("/api/notifications/read", { method: "POST", keepalive: true, credentials: "same-origin", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ id: Number(a.dataset.nread) }) }).catch(() => {});
+});
+
 // Ctrl+K / ⌘K yoki «/» (matn maydonida bo‘lmasa) va navbardagi 🔍 — qidiruv oynasi (public/search.js, birinchi ochilganda yuklanadi)
 const openSearch = from => import("/search.js").then(m => m.openSearch(from)).catch(() => location.assign("/"));
 document.addEventListener("keydown", e => {

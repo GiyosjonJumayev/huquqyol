@@ -21,7 +21,8 @@ await bot.api.setMyCommands([
   { command: "start", description: "Boshlash / Начать" },
   { command: "help", description: "Yordam / Помощь" },
   { command: "lang", description: "Til / Язык" },
-  { command: "delete", description: "Ma’lumotni o‘chirish / Удалить данные" }
+  { command: "delete", description: "Ma’lumotni o‘chirish / Удалить данные" },
+  { command: "stop", description: "Bildirishnomalarni to‘xtatish / Отключить уведомления" }
 ]).catch(() => {});
 
 for (const sig of ["SIGINT", "SIGTERM"]) process.once(sig, () => { stop(); });

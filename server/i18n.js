@@ -130,6 +130,7 @@ const M = {
   required:{ uz:"«{label}» ni to‘ldiring.", ru:"Заполните поле «{label}»." },
   consent:{ uz:"Ma’lumotlaringizni katalog uchun ko‘rib chiqishga roziligingizni belgilang.", ru:"Отметьте согласие на рассмотрение данных для каталога." },
   docText:{ uz:"Hujjat matnini yozing.", ru:"Введите текст документа." },
+  tgOff:{ uz:"Telegram bot hali sozlanmagan.", ru:"Telegram-бот ещё не настроен." },
   guideAskText:{ uz:"{label} — yozing.", ru:"{label} — напишите." },
   guideAskSelect:{ uz:"{label} — birini tanlang.", ru:"{label} — выберите вариант." },
   guideAskDate:{ uz:"{label} — sanani yozing (masalan, 15.09.2026 yoki 15-sentabr).", ru:"{label} — укажите дату (например, 15.09.2026 или 15 сентября)." },

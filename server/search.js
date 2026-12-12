@@ -26,6 +26,7 @@ const SITE = [
   ["/oferta", "Ommaviy oferta", "Публичная оферта", "shartlar qaytarish условия возврат"],
   ["/hisob", "Hisobim: so‘rovlar va ishlar", "Мой аккаунт: запросы и дела", "kabinet so‘rov ish аккаунт запрос дело"],
   ["/hisob/tolovlar", "To‘lovlarim", "Мои платежи", "to‘lov chek платёж чек"],
+  ["/bildirishnomalar", "Bildirishnomalar va Telegram", "Уведомления и Telegram", "xabar yangilik telegram bot уведомление новости"],
   ["/xavfsizlik", "Xavfsizlik: parol, 2FA, qurilmalar", "Безопасность: пароль, 2FA, устройства", "parol ikki bosqichli пароль двухэтапная"],
   ["/jamoa", "Jamoa", "Команда", "hamkasb taklif коллега приглашение"],
   ["/hisob/profil", "Yurist profilim (narx, rekvizitlar)", "Мой профиль юриста (цены, реквизиты)", "profil rasm rekvizit профиль фото реквизиты"],

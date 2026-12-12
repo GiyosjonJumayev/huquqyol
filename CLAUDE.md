@@ -23,7 +23,7 @@ text come from code + verified templates. The app must work fully with no API ke
 npm ci
 cp .env.example .env     # Windows: copy .env.example .env ; set NODE_ENV=development, TRUST_PROXY= (empty)
 npm run dev              # http://localhost:3000 (auto-restart)
-npm test                 # node:test, must stay green (210 tests; 33 DB tests skip without TEST_DATABASE_URL). With a DB run files sequentially: node --test --test-concurrency=1 test/*.test.js
+npm test                 # node:test, must stay green (212 tests; 34 DB tests skip without TEST_DATABASE_URL). With a DB run files sequentially: node --test --test-concurrency=1 test/*.test.js
 npm run test:e2e         # 17 browser tests incl. axe and navbar overlap per role; npm i --no-save playwright && npx playwright install chromium (or CHROME_PATH=…)
 npm run bot              # Telegram bot (long polling); needs TELEGRAM_BOT_TOKEN in .env
 npm run kb               # rebuild server/kb/*.json from scripts/*.py (Windows: python scripts/build-kb.py server/kb)
@@ -111,6 +111,11 @@ become admin), `AI_PROVIDER` (anthropic|gemini; default = whichever key is set, 
 - Ctrl+K search (v4.12): `server/search.js`, `POST /api/search` {q} → items {kind scenario|norm|page|case|record, title, sub, href, ext}. POST on purpose: the
   query must not reach proxy logs. Pages come from `SITE` filtered by `PAGES` roles — add new user-facing pages there. Cases: only the two parties; records: own org.
   UI `public/search.js` (lazy-loaded by `public/session.js`, `data-search` button in `siteNav`).
+- Notifications (v4.13): `server/notify.js` — `sendMail` also calls `record()` (kinds in `INAPP`) → table `notifications` (kind, vars, link path; no message text;
+  90-day cleanup in jobs) and, if `users.tg_chat_id`, a Telegram message with title + link only. `GET /api/notifications[?faqat=son]`, `POST /api/notifications/read {id?}`,
+  page `/bildirishnomalar` (`server/notifyPage.js`); `markSeen` in `bizPage` marks notifications whose link (sans #) equals the opened page. Telegram link:
+  `POST /api/telegram/link` → one-time token kind `tg` (15 min) → `t.me/<bot>?start=<token>`; bot `/start <token>` → `linkChat`, `/stop` → `unlinkChat`.
+  Navbar 🔔 (`data-bell`, count via `public/session.js`, hidden for guests). Tests: `useTestTelegram(box)`.
 - Courts by district: `server/kb/courts.json` (+ `public/courts.js`, `GET /api/courts`).
 - Statistics: `server/stats.js` (counts only; per-day: active users, domains, scenarios, region from the form's district via `server/regions.js`, photo reads, cases sent to lawyers) → `report({ period })` for 7/30/90/365 days vs the previous period. Page `server/statsPage.js` (`/statistika?davr=`), `GET /api/stats?davr=`, `GET /api/stats.csv`. Never store text, IP, or addresses.
 - Case handoff: citizen sends plan + application data to a chosen lawyer (`POST /api/consultations` with `shareCase:true, case:{…}` built in `public/account.js` from localStorage). Stored in `consultations.case_data` (validated per field), visible only to the two parties at `/hisob/ish/:id` (`server/casePage.js`, DOCX/PDF at `/hisob/ish/:id/:fmt`). Withdraw: `/api/consultations/:id/withdraw`; wiped on decline/cancel and 90 days after closing (`server/jobs.js`).
@@ -153,7 +158,7 @@ Verified still correct: CB rate 14% (kept 2026-11-04; next meeting 2026-12-16), 
 Done: general appeal builder (`murojaat_umumiy`: ariza/taklif/shikoyat), mediation step + letter (MK 560 pause for labour only),
 Telegram bot (long polling), accounts, lawyer catalog + Pro cabinet, plans, OCR.
 1. ~~Guided chat mode~~ — done in v4.10 («Savol-javob»).
-2. Bot: opt-in deadline reminders (store only chat_id + date, never case text); HTTPS webhook for production.
+2. Bot: opt-in deadline reminders (store only chat_id + date, never case text); HTTPS webhook for production. Account linking + notifications done in v4.13.
 3. Pitch/demo update around Track 1 problems #1 and #3 + LexAI comparison slide.
 
 ## Rules for changes

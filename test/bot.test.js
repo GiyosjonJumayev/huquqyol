@@ -307,3 +307,14 @@ test("Bot tokensiz ishga tushmaydi va aniq xabar beradi", () => {
   assert.match(err.stderr, /TELEGRAM_BOT_TOKEN topilmadi/);
   assert.match(err.stderr, /BotFather/);
 });
+
+test("Bot bildirishnomalar: /start <kalit> bazasiz — «ishlamayapti», /stop — ulanmagan chat; kalitsiz /start — oddiy salom", async () => {
+  const h = harness();
+  await h.text("/start " + "a".repeat(43));
+  assert.match(h.last().text, /Bildirishnomalar hozir ishlamayapti/);
+  await h.text("/stop");
+  assert.match(h.last().text, /hech qaysi hisobga ulanmagan/);
+  await h.text("/start");
+  assert.match(h.last().text, /HuquqYo‘l/);
+  h.stop();
+});

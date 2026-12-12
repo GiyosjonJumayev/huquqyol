@@ -1,5 +1,16 @@
 # O‘zgarishlar tarixi
 
+## 4.13.0 — 2026-12-12 · Bildirishnomalar markazi va Telegram
+- **🔔 Navbarda bildirishnomalar** (kirgan foydalanuvchiga): o‘qilmaganlar soni, `/bildirishnomalar` sahifasi, «Hammasini o‘qildi».
+  Ish xonasidagi xabar, kelishish, yurist xulosasi, hisob (yangi / to‘ladim / to‘landi / topilmadi), muddatlar va obuna — barchasi.
+  Havolani bosish yoki o‘sha sahifani ochish bildirishnomani o‘qilgan qiladi. Xat (SMTP) o‘chiq bo‘lsa ham ishlaydi.
+- **Telegram:** «Telegram’ni ulash» → bir martalik havola (15 daqiqa) → botda «Start». Keyin yangi bildirishnoma sarlavhasi va havolasi botdan keladi.
+  Botda `/stop`, saytda «Uzish». Foydalanuvchi botni bloklasa — ulanish avtomatik olib tashlanadi.
+- **Maxfiylik:** saqlanadi faqat xat turi, raqam/summa/hujjat nomi va havola — xabar matni emas; 90 kundan keyin o‘chiriladi.
+  Telegram uchun faqat chat raqami; botga xat matni yuborilmaydi. Maxfiylik sahifasi yangilandi (uz/ru).
+- Ichki: barcha xatlar `sendMail` orqali `server/notify.js` ga ham tushadi (xat kechikmaydi). Yangi env: `TELEGRAM_BOT_USERNAME`
+  (yoki `TELEGRAM_BOT_URL` dan olinadi); veb-server ham `TELEGRAM_BOT_TOKEN` ni o‘qiydi.
+
 ## 4.12.0 — 2026-12-10 · Ctrl+K qidiruv
 - **Istalgan sahifadan bitta oyna** (Ctrl+K / ⌘K, «/» yoki navbardagi 🔍): holatlar (reja va ariza), qonun moddalari («333-modda», «ст. 333» — lex.uz),
   sahifalar (faqat shu rolga ochiqlari), kirgan foydalanuvchiga — o‘z ishlari, kompaniyaga — o‘z yozuvlari. Begona ish va yozuvlar chiqmaydi.
